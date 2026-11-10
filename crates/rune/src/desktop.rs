@@ -387,7 +387,8 @@ pub(crate) fn run(windows: Vec<AnyWindowSpec>, selected: usize, args: Args, acce
                     &Kind::Physical(crate::PhysicalInput::Key { key, mods, pressed: true, .. }) => {
                         if let Ok(chord) = crate::Shortcut::from_physical_key(key, mods) { ov.chord(e.t, &chord) }
                     }
-                    Kind::Down => ov.press(e.t, x, y),
+                    Kind::Down => { ov.at(x, y); ov.press(e.t, x, y) }
+                    Kind::Move | Kind::Up | Kind::SecondaryDown | Kind::SecondaryUp => ov.at(x, y),
                     _ => {}
                 }
             }

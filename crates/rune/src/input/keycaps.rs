@@ -182,6 +182,8 @@ fn title(name: &str) -> String {
 pub(crate) struct Scene {
     caps: Vec<(u64, String)>,
     ripples: Vec<(u64, f32, f32)>,
+    /// `--pointer`: where the pointer is, drawn as a ringed dot so a viewer can follow it.
+    cursor: Option<(f32, f32)>,
     corner: Corner,
     dark: bool,
 }
@@ -202,6 +204,7 @@ pub(crate) struct Overlay {
     rt: Runtime<Scene>,
     keys: Option<Keycaps>,
     ripples: Option<(Vec<(u64, f32, f32, f64)>, u64)>,
+    cursor: Option<(f32, f32)>,
     theme: Option<bool>,
 }
 
@@ -209,7 +212,7 @@ impl Overlay {
     pub(crate) fn new(size: (f32, f32), scale: f32, keys: Option<Corner>, theme: Option<bool>, pointer: bool) -> Overlay {
         let scene = Scene { corner: keys.unwrap_or_default(), ..Scene::default() };
         let rt = Runtime::new(scene, view, size, Env::new(true, scale));
-        Overlay { rt, keys: keys.map(|_| Keycaps::default()), ripples: pointer.then(|| (Vec::new(), 0)), theme }
+        Overlay { rt, keys: keys.map(|_| Keycaps::default()), ripples: pointer.then(|| (Vec::new(), 0)), cursor: None, theme }
     }
 
     pub(crate) fn set_srgb_blend(&mut self, enabled: bool) {
@@ -222,6 +225,11 @@ impl Overlay {
 
     pub(crate) fn chord(&mut self, t: f64, shortcut: &crate::Shortcut) {
         if let Some(k) = &mut self.keys { k.chord(t, shortcut) }
+    }
+
+    /// The script's pointer moved to (`x`, `y`): with `--pointer`, the ringed dot follows it.
+    pub(crate) fn at(&mut self, x: f32, y: f32) {
+        if self.ripples.is_some() { self.cursor = Some((x, y)) }
     }
 
     pub(crate) fn press(&mut self, t: f64, x: f32, y: f32) {
@@ -241,8 +249,9 @@ impl Overlay {
             None => Vec::new(),
         };
         let s = &self.rt.state;
-        if s.caps != caps || s.ripples != ripples || s.dark != dark {
-            self.rt.update(move |s, _| { s.caps = caps; s.ripples = ripples; s.dark = dark; });
+        let cursor = self.cursor;
+        if s.caps != caps || s.ripples != ripples || s.dark != dark || s.cursor != cursor {
+            self.rt.update(move |s, _| { s.caps = caps; s.ripples = ripples; s.dark = dark; s.cursor = cursor; });
         }
         self.rt.frame(dt);
         &mut self.rt
@@ -260,7 +269,19 @@ fn view(s: &Scene, _: &mut Cx<Scene>) -> El {
         Corner::Top => caps.items_center().pin(Some(0.0), m, Some(0.0), None),
         Corner::TopRight => caps.items_end().pin(None, m, m, None),
     };
-    el().w_full().h_full().child(caps).children(s.ripples.iter().map(|&(id, x, y)| ripple(id, x, y)))
+    el().w_full().h_full().child(caps).children(s.ripples.iter().map(|&(id, x, y)| ripple(id, x, y))).children(s.cursor.map(|(x, y)| cursor(x, y)))
+}
+
+/// The pointer in a recording: a dark dot with a white rim inside a translucent yellow ring, readable over light and
+/// dark apps, at the pointer's own point (it hides nothing a click lands on).
+fn cursor(x: f32, y: f32) -> El {
+    const R: f32 = 16.0;
+    const D: f32 = 5.0;
+    el().key("cursor").absolute(x - R, y - R).size(2.0 * R, 2.0 * R).radius(R)
+        .fill(oklcha(0.9, 0.17, 95.0, 0.22))
+        .border(2.0, oklcha(0.88, 0.17, 95.0, 0.95))
+        .shadow(0.0, 4.0, oklcha(0.0, 0.0, 0.0, 0.45))
+        .child(el().absolute(R - D, R - D).size(2.0 * D, 2.0 * D).radius(D).fill(oklcha(0.15, 0.0, 0.0, 1.0)).border(1.5, Color::WHITE))
 }
 
 fn cap(id: u64, label: &str, dark: bool) -> El {
