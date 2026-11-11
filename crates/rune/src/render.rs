@@ -6,6 +6,7 @@ use crate::pixels::ImageAtlas;
 use crate::text::{ATLAS_SIZE, Atlas};
 
 mod backdrop_blur;
+pub(crate) mod damage;
 mod dxbc;
 mod first_use;
 pub(crate) mod gpu_events;

@@ -268,6 +268,18 @@ impl<S: 'static> Host<S> {
             format: (target_format != l.config.format).then_some(target_format),
             ..Default::default()
         });
+        // What changed since the kept frame, before the uploads take the image atlas's written
+        // rows (`render/damage.rs`).
+        let size = (l.config.width, l.config.height);
+        let tracked = (crate::render::damage::enabled() && self.comp.is_none() && l.alpha.is_none() && !rt.transparent
+            && rt.surfaces.is_empty() && rt.materials.is_empty() && frame.texture.usage().contains(wgpu::TextureUsages::COPY_DST))
+            .then(|| {
+                l.retained.fit(&gpu.device, l.config.format, target_format, size);
+                let around = crate::render::damage::Surroundings { size, clear: rt.clear_color(), srgb: rt.srgb_blend(),
+                    scale: rt.env.scale, atlas_resets: rt.text.atlas.resets };
+                let texels = crate::render::damage::Texels::of(&rt.images);
+                (around, l.retained.damage(&rt.instances, &rt.instances, around, &texels))
+            });
         renderer.upload_images(&gpu.device, &gpu.queue, &mut rt.images);
         renderer.prepare_surfaces(&gpu.device, &gpu.queue, &rt.surfaces, (l.config.width, l.config.height));
         let mut enc = gpu.device.create_command_encoder(&Default::default());
@@ -287,6 +299,7 @@ impl<S: 'static> Host<S> {
             };
             c.render(&mut f);
             animating |= c.animating();
+            l.retained.forget();
         } else {
             renderer.prepare(&gpu.device, &gpu.queue, &mut rt.text.atlas, &rt.instances, (l.config.width, l.config.height));
             if crate::runtime::why_log::on() {
@@ -301,7 +314,31 @@ impl<S: 'static> Host<S> {
                 }
                 note(if whole { "presented: must be whole" } else { "presented: could be drawn in part" });
             }
-            renderer.draw(&mut enc, target, rt.clear_color());
+            match tracked.filter(|_| renderer.damage_tracking_fits()) {
+                Some((around, damage)) => {
+                    l.retained.fit_fill(&gpu.device, &gpu.queue, around.clear);
+                    l.retained.blit(&gpu.device, &mut enc);
+                    if let (Some(kept), Some(fill)) = (l.retained.view(), l.retained.fill()) {
+                        renderer.draw_damaged(&mut enc, kept, around.clear, &damage, fill);
+                        l.retained.copy_to(&mut enc, &frame.texture);
+                    }
+                    l.retained.drawn(around, &damage);
+                    if crate::runtime::why_log::on() {
+                        let (redrawn, all) = l.retained.last;
+                        crate::runtime::why_log::note(match redrawn * 100 / all.max(1) {
+                            0 if l.retained.shift.is_some() => "redrawn: under 1%, after a scroll move",
+                            0 => "redrawn: under 1% of the window",
+                            1..10 => "redrawn: 1-10%",
+                            10..70 => "redrawn: 10-70%",
+                            _ => "redrawn: all",
+                        });
+                    }
+                }
+                None => {
+                    renderer.draw(&mut enc, target, rt.clear_color());
+                    l.retained.forget();
+                }
+            }
         }
         if let Some(alpha) = &l.alpha { alpha.draw(&mut enc, &view); }
         renderer.submit(&gpu.queue, enc);

@@ -41,6 +41,8 @@ pub(super) struct Win {
     pub(super) timer_frame: TimerFrame,
     /// The last frame presented, while the window rests.
     pub(super) presented: Option<Presented>,
+    /// The last frame drawn, kept to redraw only what changes (`render/damage.rs`).
+    pub(super) retained: crate::render::damage::Retained,
     /// The window's steady run after a change (`STEADY`).
     #[cfg(target_os = "windows")]
     pub(super) steady: Steady,

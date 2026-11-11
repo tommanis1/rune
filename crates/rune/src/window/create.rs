@@ -222,6 +222,7 @@ impl<S: 'static> Host<S> {
             ime_sent: None,
             timer_frame: TimerFrame::default(),
             presented: None,
+            retained: crate::render::damage::Retained::new(),
             #[cfg(target_os = "windows")]
             steady: Steady::Rest,
             redraw: std::cell::Cell::new(Redraw::Idle),
