@@ -27,6 +27,9 @@ struct Log {
     handlers: BTreeMap<String, u32>,
     /// Who asked for a redraw this second, by the asking line (`file:line`).
     asks: BTreeMap<String, u32>,
+    /// Who asked for a wake sooner than two frames away (`Tx::wake_after`), by the asking line: a poll that keeps
+    /// asking draws at the display's rate.
+    soon: BTreeMap<String, u32>,
     total_ms: f64,
     max_ms: f64,
 }
@@ -35,7 +38,7 @@ thread_local! {
     static LOG: RefCell<Option<Log>> = RefCell::new(
         std::env::var_os("RUNE_FRAME_WHY")
             .and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok())
-            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
+            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), soon: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
     );
 }
 
@@ -58,6 +61,16 @@ pub(crate) fn ask(at: &'static std::panic::Location<'static>) {
         if let Some(l) = l.borrow_mut().as_mut() {
             let file = at.file().rsplit('/').next().unwrap_or(at.file());
             *l.asks.entry(format!("{file}:{}", at.line())).or_default() += 1;
+        }
+    });
+}
+
+/// A wake sooner than two frames away was asked for at AT.
+pub(crate) fn soon(at: &'static std::panic::Location<'static>) {
+    LOG.with(|l| {
+        if let Some(l) = l.borrow_mut().as_mut() {
+            let file = at.file().rsplit("/src/").next().unwrap_or(at.file());
+            *l.soon.entry(format!("{file}:{}", at.line())).or_default() += 1;
         }
     });
 }
@@ -102,6 +115,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
                 "other": named(&OTHER, &l.other),
                 "loops": l.loops.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "asks": l.asks.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
+                "soon": l.soon.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "handlers": l.handlers.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "ms": (l.total_ms * 10.0).round() / 10.0,
                 "max_ms": (l.max_ms * 10.0).round() / 10.0,
@@ -113,6 +127,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
             l.loops.clear();
             l.handlers.clear();
             l.asks.clear();
+            l.soon.clear();
         }
     });
 }

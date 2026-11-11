@@ -203,7 +203,11 @@ impl Tx {
     /// display's rate this way, until it stops asking. That needs a display link pacing the
     /// surface (macOS); hidden, covered, faded out or unpaced, a wake due sooner than a frame
     /// waits about a frame (60 Hz), so a poll that keeps asking never spins the loop.
+    #[track_caller]
     pub fn wake_after(&mut self, duration: std::time::Duration) {
+        if duration < std::time::Duration::from_millis(30) {
+            crate::runtime::why_log::soon(std::panic::Location::caller());
+        }
         self.wakes.push(duration);
     }
 
