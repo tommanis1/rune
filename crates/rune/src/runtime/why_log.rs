@@ -91,6 +91,8 @@ pub(crate) fn handler(h: String) {
     LOG.with(|l| if let Some(l) = l.borrow_mut().as_mut() { *l.handlers.entry(h).or_default() += 1 });
 }
 
+const PHASES: [&str; 6] = ["view", "commit", "layout", "text", "paint", "apply"];
+
 /// Phase I of the frame underway took MS (commit and layout include the phases nested in them).
 pub(crate) fn phase(i: usize, ms: f64) {
     LOG.with(|l| if let Some(l) = l.borrow_mut().as_mut() { l.phases[i] += ms });
@@ -138,7 +140,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
                 "handlers": l.handlers.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "ms": (l.total_ms * 10.0).round() / 10.0,
                 "max_ms": (l.max_ms * 10.0).round() / 10.0,
-                "max_phases": ["view", "commit", "layout", "text", "paint", "apply"].iter().zip(l.max_phases).map(|(k, ms)| (k.to_string(), serde_json::Value::from((ms * 10.0).round() / 10.0))).collect::<serde_json::Map<_, _>>(),
+                "max_phases": PHASES.iter().zip(l.max_phases).map(|(k, ms)| (k.to_string(), serde_json::Value::from((ms * 10.0).round() / 10.0))).collect::<serde_json::Map<_, _>>(),
             });
             let _ = writeln!(l.out, "{line}");
             l.second = Instant::now();
