@@ -142,6 +142,7 @@ impl<S: 'static> Host<S> {
             && self.rt.window_frame.is_none() && self.frame_anim.is_none();
         #[cfg(target_os = "macos")]
         let quiet = quiet && shown.is_none() && !l.native.materials.native();
+        if !quiet && crate::runtime::why_log::on() && l.presented.is_none() && self.idle { crate::runtime::why_log::note("idle without a frame to rest on") }
         let built = if quiet {
             let now = Instant::now();
             self.rt.window_resting = true;
@@ -158,6 +159,14 @@ impl<S: 'static> Host<S> {
                 self.meter.set_pacing(l.pacing_state(false));
                 self.frame_reports.unchanged(target);
                 return;
+            }
+            if crate::runtime::why_log::on() {
+                let note = crate::runtime::why_log::note;
+                if animating { note("quiet frame drew: animating") }
+                if rt.has_pending_input() { note("quiet frame drew: pending input") }
+                if rt.live_pending() { note("quiet frame drew: live pending") }
+                if timer_wants_frame(rt, next_tick) { note("quiet frame drew: a timer wants the next tick") }
+                if !l.presented.as_ref().is_some_and(|p| p.same(rt, &l.config)) { note("quiet frame drew: the picture differs") }
             }
             Some((animating, dt, now))
         } else {

@@ -30,6 +30,8 @@ struct Log {
     /// Who asked for a timer (`Tx::wake_after`, `Tx::wake_at`), by the asking line and the delay's size: a poll
     /// that asks on every frame keeps the window drawing.
     soon: BTreeMap<String, u32>,
+    /// Why a frame a timer asked for was drawn although nothing may have changed (`note`).
+    notes: BTreeMap<&'static str, u32>,
     total_ms: f64,
     max_ms: f64,
 }
@@ -38,7 +40,7 @@ thread_local! {
     static LOG: RefCell<Option<Log>> = RefCell::new(
         std::env::var_os("RUNE_FRAME_WHY")
             .and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok())
-            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), soon: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
+            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), soon: BTreeMap::new(), notes: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
     );
 }
 
@@ -63,6 +65,11 @@ pub(crate) fn ask(at: &'static std::panic::Location<'static>) {
             *l.asks.entry(format!("{file}:{}", at.line())).or_default() += 1;
         }
     });
+}
+
+/// WHAT held for a timer's frame: a reason it could not be answered by `poll` alone, or was drawn.
+pub(crate) fn note(what: &'static str) {
+    LOG.with(|l| if let Some(l) = l.borrow_mut().as_mut() { *l.notes.entry(what).or_default() += 1 });
 }
 
 /// A timer DELAY from now was asked for at AT.
@@ -116,6 +123,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
                 "other": named(&OTHER, &l.other),
                 "loops": l.loops.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "asks": l.asks.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
+                "notes": l.notes.iter().map(|(k, n)| (k.to_string(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "timers": l.soon.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "handlers": l.handlers.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "ms": (l.total_ms * 10.0).round() / 10.0,
@@ -129,6 +137,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
             l.handlers.clear();
             l.asks.clear();
             l.soon.clear();
+            l.notes.clear();
         }
     });
 }

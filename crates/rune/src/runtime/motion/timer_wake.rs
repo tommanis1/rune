@@ -76,7 +76,10 @@ impl<S: 'static> Runtime<S> {
     /// hover or tooltip delay, a loop, a live value, `SurfaceDraw` content, or a poll stepping
     /// every frame.
     pub(crate) fn resting_wake(&mut self) -> Option<bool> {
-        if !self.rests() { return None; }
+        if !self.rests() {
+            self.note_unrest();
+            return None;
+        }
         let stale = self.poll_alone();
         let steps = self.pending.wakes.iter().any(|d| d.is_zero());
         Some(stale || self.window_frame.is_some() || steps)
@@ -109,6 +112,31 @@ impl<S: 'static> Runtime<S> {
             && self.hover_pending.is_empty() && !self.tooltip_waiting() && !self.press_repeat_waiting() && !self.drag_ends_pending()
             && self.drag_out_request.is_none() && !self.files_held() && !self.live_pending()
             && self.surfaces.is_empty() && !self.steps_frames()
+    }
+
+    /// For the frame log: which of `rests`' conditions keeps a due timer from being answered by `poll` alone.
+    pub(crate) fn note_unrest(&self) {
+        if !crate::runtime::why_log::on() { return; }
+        let note = crate::runtime::why_log::note;
+        if self.animating { note("unrest: animating") }
+        if self.stale() { note("unrest: stale") }
+        if self.settle { note("unrest: settle") }
+        if self.loop_wake.is_some() { note("unrest: loop wake") }
+        if self.window_frame.is_some() { note("unrest: window frame") }
+        if !self.hover_pending.is_empty() { note("unrest: hover pending") }
+        if self.tooltip_waiting() { note("unrest: tooltip waiting") }
+        if self.press_repeat_waiting() { note("unrest: press repeat") }
+        if self.drag_ends_pending() { note("unrest: drag ends") }
+        if self.drag_out_request.is_some() { note("unrest: drag out") }
+        if self.files_held() { note("unrest: files held") }
+        if self.live_pending() { note("unrest: live pending") }
+        if !self.surfaces.is_empty() { note("unrest: surfaces") }
+        if self.steps_frames() { note("unrest: a deadline is due at the frame clock") }
+        match (self.wake_deadlines.first().is_some_and(|t| *t <= self.now_clock()), self.loop_wake.is_some_and(|w| w.0 <= self.now_clock())) {
+            (true, _) => note("due: a wake deadline"),
+            (_, true) => note("due: the loop wake"),
+            _ => note("due: nothing by the wall clock"),
+        }
     }
 
     /// The last poll asked for the next frame (`wake_after(ZERO)`, due at once): it steps

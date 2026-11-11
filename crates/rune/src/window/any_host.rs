@@ -214,6 +214,11 @@ impl<S: 'static> Host<S> {
                 } else {
                     // A resting window polls first and draws only for what that changed.
                     let rests = self.idle && !composing(self.comp.as_deref()) && self.win.as_ref().is_some_and(Win::rests);
+                    if !rests && crate::runtime::why_log::on() {
+                        if !self.idle { crate::runtime::why_log::note("timer: the host is not idle") }
+                        if !self.win.as_ref().is_some_and(Win::rests) { crate::runtime::why_log::note("timer: no frame to rest on") }
+                        self.rt.note_unrest();
+                    }
                     let frame = match rests.then(|| self.rt.resting_wake()).flatten() {
                         Some(stale) => {
                             self.clipboard.flush(&mut self.rt);
