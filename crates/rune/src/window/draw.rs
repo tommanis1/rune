@@ -323,6 +323,15 @@ impl<S: 'static> Host<S> {
                         l.retained.copy_to(&mut enc, &frame.texture);
                     }
                     l.retained.drawn(around, &damage);
+                    // What this present changes on screen: the redrawn rectangles and a scroll's moved pixels.
+                    #[cfg(all(feature = "present-damage", target_os = "linux"))]
+                    if let crate::render::damage::Damage::Rects(rects) = &damage {
+                        let mut changed = rects.clone();
+                        if let Some(shift) = l.retained.shift { let [x0, y0, x1, y1] = shift.to; changed.push([x0, y0, x1 - x0, y1 - y0]); }
+                        // No rectangle would mean the whole image: one pixel says nothing else changed.
+                        if changed.is_empty() { changed.push([0, 0, 1, 1]); }
+                        wgpu::hal::vulkan::set_present_damage(changed);
+                    }
                     if crate::runtime::why_log::on() {
                         let (redrawn, all) = l.retained.last;
                         crate::runtime::why_log::note(match redrawn * 100 / all.max(1) {

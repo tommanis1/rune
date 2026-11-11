@@ -16,6 +16,9 @@ webgl = ["wgpu/webgl"]
 frame-profile = ["dep:procwatch"]
 # Native Open, Save and folder dialogs: rfd on macOS and Windows, the XDG desktop portal over zbus on Linux.
 native-file-dialog = ["dep:rfd", "dbus"]
+# Tell the compositor which rectangles a present changed (Vulkan, `VK_KHR_incremental_present`). Needs the
+# patched wgpu-hal that has `vulkan::set_present_damage`; see `window/draw.rs`.
+present-damage = []
 hot = ["dep:subsecond", "dep:dioxus-devtools"]
 # macOS: let an overlay set its element's cursor while its app isn't frontmost. macOS ignores
 # `[NSCursor set]` from a background app; this sets WindowServer's private per-connection
