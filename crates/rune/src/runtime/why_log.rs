@@ -25,6 +25,8 @@ struct Log {
     other: [u32; 4],
     loops: BTreeMap<String, u32>,
     handlers: BTreeMap<String, u32>,
+    /// Who asked for a redraw this second, by the asking line (`file:line`).
+    asks: BTreeMap<String, u32>,
     total_ms: f64,
     max_ms: f64,
 }
@@ -33,7 +35,7 @@ thread_local! {
     static LOG: RefCell<Option<Log>> = RefCell::new(
         std::env::var_os("RUNE_FRAME_WHY")
             .and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok())
-            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
+            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
     );
 }
 
@@ -47,6 +49,17 @@ pub(crate) fn other(i: usize, animating: bool) {
     if animating {
         LOG.with(|l| if let Some(l) = l.borrow_mut().as_mut() { l.other[i] += 1 });
     }
+}
+
+/// A redraw was asked for at AT. A second that draws more frames than it commits or animates shows here who
+/// keeps asking.
+pub(crate) fn ask(at: &'static std::panic::Location<'static>) {
+    LOG.with(|l| {
+        if let Some(l) = l.borrow_mut().as_mut() {
+            let file = at.file().rsplit('/').next().unwrap_or(at.file());
+            *l.asks.entry(format!("{file}:{}", at.line())).or_default() += 1;
+        }
+    });
 }
 
 /// An app handler ran (`on_press@path`), so the frame commits for input.
@@ -88,6 +101,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
                 "anim": named(&AnimSource::NAMES, &l.anim),
                 "other": named(&OTHER, &l.other),
                 "loops": l.loops.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
+                "asks": l.asks.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "handlers": l.handlers.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "ms": (l.total_ms * 10.0).round() / 10.0,
                 "max_ms": (l.max_ms * 10.0).round() / 10.0,
@@ -98,6 +112,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
             (l.why, l.anim, l.other) = ([0; 10], [0; 10], [0; 4]);
             l.loops.clear();
             l.handlers.clear();
+            l.asks.clear();
         }
     });
 }

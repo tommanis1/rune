@@ -85,7 +85,7 @@ mod commit_watch;
 #[path = "runtime/commit/why.rs"]
 mod commit_why;
 #[path = "runtime/why_log.rs"]
-mod why_log;
+pub(crate) mod why_log;
 #[path = "runtime/interaction.rs"]
 mod interaction_timing;
 #[path = "runtime/drag_out_host.rs"]

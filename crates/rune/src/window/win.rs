@@ -50,7 +50,11 @@ pub(super) struct Win {
 
 impl Win {
     /// Asks for a frame: now, or at the turn's end while the window paints (`Redraw`).
-    pub(super) fn request_redraw(&self) { self.redraw_step(RedrawEvent::Ask(Instant::now())); }
+    #[track_caller]
+    pub(super) fn request_redraw(&self) {
+        crate::runtime::why_log::ask(std::panic::Location::caller());
+        self.redraw_step(RedrawEvent::Ask(Instant::now()));
+    }
 
     pub(super) fn redraw_step(&self, event: RedrawEvent) {
         let (next, effect) = self.redraw.get().step(event);
