@@ -205,9 +205,7 @@ impl Tx {
     /// waits about a frame (60 Hz), so a poll that keeps asking never spins the loop.
     #[track_caller]
     pub fn wake_after(&mut self, duration: std::time::Duration) {
-        if duration < std::time::Duration::from_millis(30) {
-            crate::runtime::why_log::soon(std::panic::Location::caller());
-        }
+        crate::runtime::why_log::timer(std::panic::Location::caller(), duration);
         self.wakes.push(duration);
     }
 
@@ -223,8 +221,11 @@ impl Tx {
     /// [`Tx::wake_after`] does for the time left; a deadline already past wakes the next
     /// frame. A timed state stores its deadline and asks for it here, and its poll checks
     /// `clock >= due` to fire the timer as an event.
+    #[track_caller]
     pub fn wake_at(&mut self, due: f64) {
-        self.wakes.push(std::time::Duration::from_secs_f64((due - self.clock).max(0.0)));
+        let duration = std::time::Duration::from_secs_f64((due - self.clock).max(0.0));
+        crate::runtime::why_log::timer(std::panic::Location::caller(), duration);
+        self.wakes.push(duration);
     }
 
     /// Close the window after this handler, as the close button would (`App::on_close` runs).

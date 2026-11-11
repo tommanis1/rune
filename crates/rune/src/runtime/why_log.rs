@@ -27,8 +27,8 @@ struct Log {
     handlers: BTreeMap<String, u32>,
     /// Who asked for a redraw this second, by the asking line (`file:line`).
     asks: BTreeMap<String, u32>,
-    /// Who asked for a wake sooner than two frames away (`Tx::wake_after`), by the asking line: a poll that keeps
-    /// asking draws at the display's rate.
+    /// Who asked for a timer (`Tx::wake_after`, `Tx::wake_at`), by the asking line and the delay's size: a poll
+    /// that asks on every frame keeps the window drawing.
     soon: BTreeMap<String, u32>,
     total_ms: f64,
     max_ms: f64,
@@ -65,12 +65,13 @@ pub(crate) fn ask(at: &'static std::panic::Location<'static>) {
     });
 }
 
-/// A wake sooner than two frames away was asked for at AT.
-pub(crate) fn soon(at: &'static std::panic::Location<'static>) {
+/// A timer DELAY from now was asked for at AT.
+pub(crate) fn timer(at: &'static std::panic::Location<'static>, delay: std::time::Duration) {
     LOG.with(|l| {
         if let Some(l) = l.borrow_mut().as_mut() {
             let file = at.file().rsplit("/src/").next().unwrap_or(at.file());
-            *l.soon.entry(format!("{file}:{}", at.line())).or_default() += 1;
+            let size = match delay.as_millis() { 0..30 => "<30ms", 30..1000 => "<1s", _ => "1s+" };
+            *l.soon.entry(format!("{file}:{} {size}", at.line())).or_default() += 1;
         }
     });
 }
@@ -115,7 +116,7 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
                 "other": named(&OTHER, &l.other),
                 "loops": l.loops.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "asks": l.asks.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
-                "soon": l.soon.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
+                "timers": l.soon.iter().map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "handlers": l.handlers.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "ms": (l.total_ms * 10.0).round() / 10.0,
                 "max_ms": (l.max_ms * 10.0).round() / 10.0,
