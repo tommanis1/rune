@@ -40,11 +40,11 @@ const LAYOUT_PER_BYTE: usize = 64;
 const LAYOUT_BASE: usize = 2048;
 
 /// Heap bytes of layouts kept after the commits that used them, so a view shown again after a
-/// while (a list returned to from a grid someone browsed) doesn't reshape: about 18,000 short
-/// labels or 770 KB of paragraphs. Upstream keeps 3 MiB; an app of several pages, each a
+/// while (a list returned to from a grid someone browsed) doesn't reshape: about 190,000 short
+/// labels or 8 MB of paragraphs. Upstream keeps 3 MiB; an app of several pages, each a
 /// terminal or a long conversation, then reshaped a whole page on every switch back to it
 /// (20 to 47 ms of a 36 to 105 ms frame, measured in yaaihh).
-pub(super) const STALE_BYTES: usize = 48 << 20;
+pub(super) const STALE_BYTES: usize = 512 << 20;
 
 /// Drops what `cache` hasn't used in the last two commits once it outgrows [`STALE_BYTES`],
 /// least recently used first. A view's layouts all share the commit it was last shown in, so
