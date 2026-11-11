@@ -336,6 +336,11 @@ impl BackdropBlur {
 }
 
 impl Renderer {
+    /// For the frame log: whether the prepared frame moves on the GPU (springs), holds an effect, or a backdrop blur.
+    pub(crate) fn reads_its_target(&self) -> (bool, bool, bool) {
+        (self.springs.is_some(), !self.effects.is_empty(), self.has_backdrop_blur())
+    }
+
     pub(super) fn has_backdrop_blur(&self) -> bool {
         self.backdrop_blur.as_ref().is_some_and(|b| !b.records.is_empty())
     }

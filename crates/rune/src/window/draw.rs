@@ -289,6 +289,18 @@ impl<S: 'static> Host<S> {
             animating |= c.animating();
         } else {
             renderer.prepare(&gpu.device, &gpu.queue, &mut rt.text.atlas, &rt.instances, (l.config.width, l.config.height));
+            if crate::runtime::why_log::on() {
+                // What would keep a frame from being redrawn in part (a damage-limited redraw).
+                let note = crate::runtime::why_log::note;
+                let (springs, effects, blur) = renderer.reads_its_target();
+                let mut whole = false;
+                for (holds, what) in [(springs, "whole frame: GPU springs"), (effects, "whole frame: an effect"), (blur, "whole frame: a backdrop blur"),
+                    (!rt.surfaces.is_empty(), "whole frame: a native surface"), (!rt.materials.is_empty(), "whole frame: a material"),
+                    (rt.transparent, "whole frame: a transparent window"), (l.alpha.is_some(), "whole frame: an alpha pass")] {
+                    if holds { note(what); whole = true; }
+                }
+                note(if whole { "presented: must be whole" } else { "presented: could be drawn in part" });
+            }
             renderer.draw(&mut enc, target, rt.clear_color());
         }
         if let Some(alpha) = &l.alpha { alpha.draw(&mut enc, &view); }
