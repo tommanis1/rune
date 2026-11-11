@@ -3,6 +3,12 @@
 
 use super::*;
 
+/// Every frame builds before it takes a drawable, and presents only when it draws something
+/// new: a pointer move, a key or an update that changes no pixel costs the GPU and the
+/// compositor nothing. A frame that does change the picture waits for its drawable after the
+/// build, where an input frame elsewhere latches its input after that wait.
+pub(super) const ON_DEMAND: bool = !cfg!(target_os = "macos");
+
 impl<S: 'static> Host<S> {
     /// A shown frame with no drawable. Asking for a redraw here would turn the loop at once, for
     /// as long as the window is occluded or its displays sleep, so it waits for `retry`, with
@@ -136,8 +142,10 @@ impl<S: 'static> Host<S> {
         { self.rt.native_materials = l.native.materials.native(); }
         if self.frame_reports.wanted() { self.frame_reports.set_refresh(display_hz(l)); }
         // Only a timer woke the resting window: build the frame first, and take no drawable
-        // when it draws what's on screen.
-        let quiet = std::mem::take(&mut l.quiet) && !hidden && !live_resize && l.presented.is_some() && self.comp.is_none()
+        // when it draws what's on screen. Off macOS, whose display link paces input frames, a
+        // frame input or an update asked for does the same (`ON_DEMAND`).
+        let timer_only = std::mem::take(&mut l.quiet);
+        let quiet = (timer_only || ON_DEMAND) && !hidden && !live_resize && l.presented.is_some() && self.comp.is_none()
             && self.trace.is_none() && self.args.trace.is_none() && self.rt.live_visible()
             && self.rt.window_frame.is_none() && self.frame_anim.is_none();
         #[cfg(target_os = "macos")]
@@ -158,9 +166,10 @@ impl<S: 'static> Host<S> {
                 l.stop_pacing();
                 self.meter.set_pacing(l.pacing_state(false));
                 self.frame_reports.unchanged(target);
+                crate::runtime::why_log::note(if timer_only { "not presented: a timer's frame, the same picture" } else { "not presented: an asked frame, the same picture" });
                 return;
             }
-            if crate::runtime::why_log::on() {
+            if timer_only && crate::runtime::why_log::on() {
                 let note = crate::runtime::why_log::note;
                 if animating { note("quiet frame drew: animating") }
                 if rt.has_pending_input() { note("quiet frame drew: pending input") }
