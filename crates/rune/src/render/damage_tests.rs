@@ -242,11 +242,9 @@ fn a_damage_tracked_frame_draws_what_a_full_frame_draws() {
         let around = Surroundings { size, clear, srgb: false, scale, atlas_resets: rt.text.atlas.resets };
         retained.fit(&gpu.device, FORMAT, FORMAT, size);
         let texels = Texels::of(&rt.images);
-        // Both draw what `render/cull.rs` leaves, as a software-rendering window does; the damage reads
-        // the instances as built.
-        let mut culled = Vec::new();
-        super::super::cull::cull(&rt.instances, size, &mut culled, true);
-        let damage = retained.damage(&rt.instances, &culled, around, &texels);
+        // Both draw the instances as built, as the window does (the fork's overdraw culling is not ported).
+        let culled = rt.instances.clone();
+        let damage = retained.damage(&rt.instances, &rt.instances, around, &texels);
         let shift = retained.shift;
         full.prepare(&gpu.device, &gpu.queue, &mut whole.text.atlas, &culled, size);
         partial.prepare(&gpu.device, &gpu.queue, &mut rt.text.atlas, &culled, size);
@@ -289,61 +287,4 @@ fn a_damage_tracked_frame_draws_what_a_full_frame_draws() {
     // draws through a layer).
     let far: Vec<u64> = redrawn.iter().filter(|(l, _)| *l == "scrolled far").map(|e| e.1).collect();
     assert!(far.iter().filter(|s| **s < 40).count() >= far.len() - 3, "{far:?}");
-}
-
-#[test]
-fn culled_quads_draw_what_whole_quads_draw() {
-    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-    let gpu = Gpu::headless();
-    let size = (480, 320);
-    let names = (0..14).map(|n| format!("Row number {n}")).collect();
-    let mut rt = Runtime::new(Rows { names, hovered: Some(1) }, rows_view, (240.0, 160.0), Env::new(true, 2.0));
-    rt.frame(0.0);
-    // The rows over panels nested three deep in the window's colour, one rounded, and a row
-    // its clip cuts.
-    let bg = [0.05, 0.05, 0.08, 1.0];
-    let mut frame = vec![
-        quad(0.0, 0.0, 480.0, 320.0, bg),
-        Instance { radii: [16.0; 4], ..quad(10.0, 10.0, 460.0, 300.0, bg) },
-        quad(40.0, 40.0, 400.0, 240.0, bg),
-        Instance { clip: [100.0, 0.0, 300.0, 320.0], ..quad(0.0, 290.0, 480.0, 20.0, [0.3, 0.6, 0.2, 1.0]) },
-    ];
-    frame.extend_from_slice(&rt.instances);
-    // A bordered card the colour of the panels under it, a dot on it, and a panel over part
-    // of everything.
-    frame.push(Instance { radii: [10.0; 4], border: [0.4, 0.4, 0.5, 1.0], params: [1.5, KIND_RECT, 0.0, 0.0], ..quad(250.0, 30.0, 200.0, 250.0, bg) });
-    frame.push(quad(300.0, 100.0, 60.0, 60.0, [0.9, 0.9, 0.2, 1.0]));
-    frame.push(quad(0.0, 200.0, 200.0, 120.0, [0.2, 0.1, 0.1, 1.0]));
-    let mut out = Vec::new();
-    super::super::cull::cull(&frame, size, &mut out, false);
-    assert_eq!(out[1].uv, [0.0, 0.0, -1.0, 0.0], "{:?}", out[1].uv);
-    assert_eq!(out[2].uv, [0.0, 0.0, -1.0, 0.0]);
-    assert!(out[3].uv[2] < 0.0, "banded to its clip");
-    let mut draw = |instances: &[Instance]| {
-        let mut renderer = Renderer::new(&gpu.device, FORMAT);
-        rt.text.atlas.invalidate();
-        renderer.prepare(&gpu.device, &gpu.queue, &mut rt.text.atlas, instances, size);
-        let texture = target(&gpu, size);
-        let mut enc = gpu.device.create_command_encoder(&Default::default());
-        renderer.draw(&mut enc, &texture.create_view(&Default::default()), [0.0, 0.0, 0.0, 1.0]);
-        renderer.submit(&gpu.queue, enc);
-        read(&gpu, &texture)
-    };
-    let mut split = Vec::new();
-    super::super::cull::cull(&frame, size, &mut split, true);
-    assert!(split.len() > frame.len(), "quads split into bands");
-    let (whole, culled, split) = (draw(&frame), draw(&out), draw(&split));
-    for (what, got) in [("culled", &culled), ("split", &split)] {
-        let worst = whole.iter().zip(got).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-        assert!(worst <= 1, "{what}: the same pixels, to blending's rounding: off by {worst}");
-    }
-    // A panel the window's colour over half of it: the window's fill is left out there, so the
-    // panel still draws.
-    let frame = [quad(0.0, 0.0, 480.0, 320.0, bg), quad(240.0, 0.0, 240.0, 320.0, bg)];
-    let whole = draw(&frame);
-    for split in [false, true] {
-        let mut out = Vec::new();
-        super::super::cull::cull(&frame, size, &mut out, split);
-        assert!(whole == draw(&out), "split {split}: the same pixels");
-    }
 }
