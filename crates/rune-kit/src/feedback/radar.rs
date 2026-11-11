@@ -17,8 +17,9 @@ pub(super) const LOOP: f32 = 1.8;
 const DIM: f64 = 0.2;
 /// The trail's ease-in-out fade over 48% of the loop, sampled every 4%, from a level below the head's.
 const FADE: [f64; 13] = [1.0, 0.987, 0.934, 0.812, 0.599, 0.384, 0.238, 0.143, 0.081, 0.041, 0.017, 0.004, 0.0];
-/// Wakes while only spinners move: a display's rate, as the compositor runs Desktop's.
-const FPS: f32 = 60.0;
+/// Wakes while only spinners move. Each wake repaints the whole window, so the rate is the lowest that still reads
+/// as a smooth sweep (36 steps a loop); upstream runs it at the display's 60.
+const FPS: f32 = 20.0;
 
 /// One dot in the 16-unit box: where it sits, its opacity under reduced motion (the sweep frozen
 /// a fifth of the way in) and, unless it's the steady centre, its loop.
