@@ -151,7 +151,7 @@ pub(crate) struct Scope(Option<(Phase, crate::time::Instant)>);
 impl Scope {
     #[inline(always)]
     pub(crate) fn new(phase: Phase) -> Self {
-        Self((crate::tooling::perf_warn::budget::on() || crate::tooling::interaction::active()).then(|| (phase, crate::time::Instant::now())))
+        Self((crate::tooling::perf_warn::budget::on() || crate::tooling::interaction::active() || crate::runtime::why_log::on()).then(|| (phase, crate::time::Instant::now())))
     }
 }
 #[cfg(not(feature = "frame-profile"))]
@@ -162,5 +162,6 @@ impl Drop for Scope {
         let ms = start.elapsed().as_secs_f64() * 1000.0;
         if crate::tooling::perf_warn::budget::on() { crate::tooling::perf_warn::budget::add(phase, ms); }
         if crate::tooling::interaction::active() { crate::tooling::interaction::add(phase, ms); }
+        crate::runtime::why_log::phase(phase as usize, ms);
     }
 }

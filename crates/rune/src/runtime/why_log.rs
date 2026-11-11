@@ -34,13 +34,16 @@ struct Log {
     notes: BTreeMap<&'static str, u32>,
     total_ms: f64,
     max_ms: f64,
+    /// The phases (view, commit, layout, text, paint, apply) of the frame underway, and of the second's longest.
+    phases: [f64; 6],
+    max_phases: [f64; 6],
 }
 
 thread_local! {
     static LOG: RefCell<Option<Log>> = RefCell::new(
         std::env::var_os("RUNE_FRAME_WHY")
             .and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok())
-            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), soon: BTreeMap::new(), notes: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0 }),
+            .map(|out| Log { out, second: Instant::now(), frames: 0, commits: 0, why: [0; 10], anim: [0; 10], other: [0; 4], loops: BTreeMap::new(), handlers: BTreeMap::new(), asks: BTreeMap::new(), soon: BTreeMap::new(), notes: BTreeMap::new(), total_ms: 0.0, max_ms: 0.0, phases: [0.0; 6], max_phases: [0.0; 6] }),
     );
 }
 
@@ -88,6 +91,11 @@ pub(crate) fn handler(h: String) {
     LOG.with(|l| if let Some(l) = l.borrow_mut().as_mut() { *l.handlers.entry(h).or_default() += 1 });
 }
 
+/// Phase I of the frame underway took MS (commit and layout include the phases nested in them).
+pub(crate) fn phase(i: usize, ms: f64) {
+    LOG.with(|l| if let Some(l) = l.borrow_mut().as_mut() { l.phases[i] += ms });
+}
+
 /// One frame ended: it took MS, committed for WHY (0: no commit), animated by ANIM bits when ANIMATING, with the
 /// looping elements LOOPS.
 pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl Iterator<Item = String>) {
@@ -96,6 +104,8 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
         let Some(l) = l.as_mut() else { return };
         l.frames += 1;
         l.total_ms += ms;
+        let phases = std::mem::take(&mut l.phases);
+        if ms > l.max_ms { l.max_phases = phases; }
         l.max_ms = l.max_ms.max(ms);
         if why != 0 {
             l.commits += 1;
@@ -128,10 +138,12 @@ pub(crate) fn frame(ms: f64, why: u16, animating: bool, anim: u16, loops: impl I
                 "handlers": l.handlers.iter().take(8).map(|(k, n)| (k.clone(), serde_json::Value::from(*n))).collect::<serde_json::Map<_, _>>(),
                 "ms": (l.total_ms * 10.0).round() / 10.0,
                 "max_ms": (l.max_ms * 10.0).round() / 10.0,
+                "max_phases": ["view", "commit", "layout", "text", "paint", "apply"].iter().zip(l.max_phases).map(|(k, ms)| (k.to_string(), serde_json::Value::from((ms * 10.0).round() / 10.0))).collect::<serde_json::Map<_, _>>(),
             });
             let _ = writeln!(l.out, "{line}");
             l.second = Instant::now();
             (l.frames, l.commits, l.total_ms, l.max_ms) = (0, 0, 0.0, 0.0);
+            l.max_phases = [0.0; 6];
             (l.why, l.anim, l.other) = ([0; 10], [0; 10], [0; 4]);
             l.loops.clear();
             l.handlers.clear();
