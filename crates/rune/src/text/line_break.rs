@@ -3,13 +3,15 @@
 use super::*;
 
 /// Breaks `layout` into lines, each paragraph indented by its block. A pill's chip that would
-/// end a line apart from its label, or run past the line's end, moves to the next line.
+/// end a line apart from its label, or run past the line's end, moves to the next line, and so does one that would
+/// end a line when GLUED (its lead box's id, its end) says a character that may not begin a line follows it.
 pub(super) fn break_lines_with_blocks(
     layout: &mut Layout<Ink>,
     blocks: &[crate::edit::Block],
     font_size: f32,
     scale: f32,
     max_width: Option<f32>,
+    glued: &[(u64, usize)],
 ) {
     let pills = layout.inline_boxes().filter(|b| b.id & PILL_BOX != 0).count() / 2;
     // `(para_idx, line_in_para)` and the room it gets instead: less to break before a chip, or
@@ -19,7 +21,7 @@ pub(super) fn break_lines_with_blocks(
     let mut lines_meta = Vec::new();
     for _ in 0..=2 * pills {
         break_lines_capped(layout, blocks, font_size, scale, max_width, &caps, &mut lines_meta);
-        if max_width.is_none() || pills == 0 || !collect_misplaced_pills(layout, &lines_meta, &mut caps) {
+        if max_width.is_none() || pills == 0 || !collect_misplaced_pills(layout, &lines_meta, glued, &mut caps) {
             return;
         }
     }
@@ -75,6 +77,7 @@ fn break_lines_capped(
 fn collect_misplaced_pills(
     layout: &Layout<Ink>,
     lines_meta: &[((usize, usize), f32)],
+    glued: &[(u64, usize)],
     caps: &mut Vec<((usize, usize), f32)>,
 ) -> bool {
     let before = caps.len();
@@ -98,7 +101,9 @@ fn collect_misplaced_pills(
         let at = |x: f32| x - m.inline_min_coord - m.offset;
         for (k, lead) in boxes.iter().enumerate().filter(|(_, b)| b.id & 1 == 0) {
             let trail = boxes.iter().find(|b| b.id == lead.id | 1);
-            if trail.is_some_and(|t| at(t.x) + t.width <= room + 0.5) {
+            // the line ends at this pill's end and a character that may not begin a line comes next
+            let parted = glued.iter().any(|&(id, end)| id == lead.id && line.text_range().end == end);
+            if trail.is_some_and(|t| at(t.x) + t.width <= room + 0.5) && !parted {
                 continue;
             }
             // A chip starting a line whose trail alone went on to the next: widen this line to
@@ -136,4 +141,9 @@ fn collect_misplaced_pills(
         }
     }
     caps.len() > before
+}
+
+/// Whether C may not begin a line: closing punctuation, which stays with what it follows.
+pub(super) fn no_break_before(c: char) -> bool {
+    matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\u{2019}' | '\u{201D}' | '\'' | '"' | '\u{2026}')
 }

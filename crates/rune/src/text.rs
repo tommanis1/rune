@@ -552,9 +552,16 @@ impl TextSystem {
                 !r.is_empty() && text.is_char_boundary(r.start) && text.is_char_boundary(r.end) && !text.as_bytes()[r.clone()].contains(&b'\n')
             })
             .collect();
+        // Pills followed by a character that may not begin a line ("`spread`."): their lead box's id and their end,
+        // so the punctuation is not left to start the next line on its own.
+        let glued: Vec<(u64, usize)> = pills
+            .iter()
+            .filter(|(_, r, ..)| text[r.end..].chars().next().is_some_and(line_break::no_break_before))
+            .map(|(i, r, ..)| (PILL_BOX | (*i as u64) << 1, r.end))
+            .collect();
         let break_lines = |layout: &mut Layout<Ink>| {
             if has_indented_blocks || !pills.is_empty() {
-                break_lines_with_blocks(layout, blocks, style.size, scale, max_width);
+                break_lines_with_blocks(layout, blocks, style.size, scale, max_width, &glued);
             } else {
                 layout.break_all_lines(max_width);
             }
