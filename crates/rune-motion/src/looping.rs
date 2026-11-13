@@ -125,6 +125,13 @@ impl LoopTrack {
             _ => None,
         }
     }
+    /// The wall-clock instant a wall-clock cycle next changes: the start of its next step after WALL.
+    pub fn next_frame(&self, wall: f64) -> Option<f64> {
+        match self.spec.kind {
+            LoopKind::OpacityCycle(c) => Some(c.step(wall) + f64::from(1.0 / c.fps.max(1.0))),
+            _ => None,
+        }
+    }
     /// Opacity multiplier or clockwise radians. Reduced motion uses the calm first pose.
     pub fn sample(&self, now: f64, reduced: bool) -> f32 {
         self.sample_at(now, now, reduced)
@@ -133,7 +140,7 @@ impl LoopTrack {
         let phase = if reduced { 0.0 } else { self.phase(now) as f32 };
         match self.spec.kind {
             LoopKind::Sequence(_) => self.pose(now, reduced).unwrap().opacity,
-            LoopKind::OpacityCycle(c) => if reduced { c.still } else { c.sample(wall) },
+            LoopKind::OpacityCycle(c) => if reduced { c.still } else { c.sample(c.step(wall)) },
             LoopKind::Rotation => phase * core::f32::consts::TAU,
             LoopKind::Slide { .. } | LoopKind::SlideEased { .. } => 1.0,
             LoopKind::Opacity { low, high } => {

@@ -14,6 +14,14 @@ pub struct Cycle {
 }
 
 impl Cycle {
+    /// The start of the `1 / fps` step T falls in. The cycle holds one value for each step, so a frame drawn
+    /// between two of its own (for a pointer move, another element's update) draws the same picture as the last
+    /// and need not be presented.
+    pub fn step(&self, t: f64) -> f64 {
+        let fps = f64::from(self.fps.max(1.0));
+        (t * fps + 1e-6).floor() / fps
+    }
+
     pub fn sample(&self, t: f64) -> f32 {
         let x = (t / f64::from(self.period) - f64::from(self.phase)).rem_euclid(1.0) as f32;
         let s = self.stops;

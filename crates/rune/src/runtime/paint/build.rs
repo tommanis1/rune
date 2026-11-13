@@ -539,9 +539,11 @@ impl<S: 'static> Runtime<S> {
                 let node_k = self.scene.store().node_time_scale(n.id) as f64;
                 if let Some(dt) = track.frame_interval().filter(|_| track.active(lnow)) {
                     ambient = Some(ambient.map_or(dt as f32, |a| a.min(dt as f32)));
-                    let wake = self.clock + dt;
+                    // The cycle's next step, not `dt` from this frame: a frame drawn between two steps
+                    // must not push the next one later.
+                    let wake = track.next_frame(self.clock).unwrap_or(self.clock + dt);
                     if self.loop_wake.is_none_or(|w| wake < w.0) {
-                        self.loop_wake = Some((wake, now + dt * self.time_scale as f64));
+                        self.loop_wake = Some((wake, now + (wake - self.clock) * self.time_scale as f64));
                     }
                 } else if self.time_scale > 0.0 && node_k > 0.0 {
                     self.loops_active |= track.active(lnow);
