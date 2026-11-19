@@ -406,7 +406,7 @@ impl<S: 'static> Host<S> {
         {
             // A frame the run alone asked for changes nothing unless it draws something new.
             let changed = !l.steady.held_frame() || (self.comp.is_none() && !l.presented.as_ref().is_some_and(|p| p.same(rt, &l.config)));
-            let event = if hidden { SteadyEvent::Ends } else { SteadyEvent::Drew { changed, focused: rt.has_window_focus(), now } };
+            let event = if hidden { SteadyEvent::Ends } else { SteadyEvent::drew(changed, timer_only, animating, rt.has_window_focus(), now) };
             l.steady = l.steady.step(event).0;
         }
         self.idle = Presented::settle(&mut l.presented, rt, &l.config, animating || self.frame_anim.is_some(), next_tick, rests, self.comp.is_some());

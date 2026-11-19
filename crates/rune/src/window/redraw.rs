@@ -79,11 +79,12 @@ impl Redraw {
 /// A steady run at the display's rate, then rest, changes the rate once per interaction. Only the
 /// focused window holds it: the display follows the foreground window, and a window behind that
 /// presented every refresh would take frames from the others for nothing.
-#[cfg(target_os = "windows")]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub(super) const STEADY: Duration = Duration::from_secs(1);
 
-/// A window's steady run (`STEADY`).
-#[cfg(target_os = "windows")]
+/// A window's steady run (`STEADY`). Only a Windows window holds one; it is compiled everywhere so its tests run on
+/// any host.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Steady {
     /// No run: the window rests when its frames stop changing.
@@ -95,26 +96,41 @@ pub(super) enum Steady {
     HeldFrame { until: Instant },
 }
 
-#[cfg(target_os = "windows")]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 #[derive(Clone, Copy, Debug)]
 pub(super) enum SteadyEvent {
-    /// A frame drew: `changed` when it showed something new, `focused` when the window has focus.
-    Drew { changed: bool, focused: bool, now: Instant },
+    /// A frame drew: `changed` when it showed something new, `by_timer` when only a timer asked for it with nothing
+    /// animating (a loop's step, a poll's update), `focused` when the window has focus.
+    Drew { changed: bool, by_timer: bool, focused: bool, now: Instant },
     /// The window rests after the frame: the run asks for the next one if it lasts.
     Rests { now: Instant },
     /// The window lost focus or hid.
     Ends,
 }
 
-#[cfg(target_os = "windows")]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+impl SteadyEvent {
+    /// The frame that drew: TIMER_ONLY when only a timer asked for it (a loop's step, a poll), ANIMATING when
+    /// something moves in it (a fade, a spring); only both together make it a timer's lone frame.
+    pub(super) fn drew(changed: bool, timer_only: bool, animating: bool, focused: bool, now: Instant) -> SteadyEvent {
+        SteadyEvent::Drew { changed, by_timer: timer_only && !animating, focused, now }
+    }
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 impl Steady {
     /// The next state, and whether the window asks for another frame.
     pub(super) fn step(self, event: SteadyEvent) -> (Steady, bool) {
         use {Steady::*, SteadyEvent::*};
         match (self, event) {
             (_, Ends) | (_, Drew { focused: false, .. }) => (Rest, false),
+            // A timer's lone frame neither starts nor renews the run. A spinner's steps, many a second, held it for as
+            // long as agents worked, and every frame the run asked for after a step drew the same
+            // picture, which a window off macOS doesn't present (`ON_DEMAND`): it was built for nothing, and the
+            // two took a core of his laptop (yaaihh N-1048). A run a pointer, key or fade began still holds.
+            (HeldFrame { until }, Drew { changed: false, .. } | Drew { by_timer: true, .. }) => (Hold { until }, false),
+            (state, Drew { by_timer: true, .. }) => (state, false),
             (_, Drew { changed: true, now, .. }) => (Hold { until: now + STEADY }, false),
-            (HeldFrame { until }, Drew { changed: false, .. }) => (Hold { until }, false),
             (state, Drew { .. }) => (state, false),
             (Hold { until } | HeldFrame { until }, Rests { now }) if now < until => (HeldFrame { until }, true),
             (_, Rests { .. }) => (Rest, false),
@@ -123,4 +139,62 @@ impl Steady {
 
     /// The frame now drawing was asked for by the run alone.
     pub(super) fn held_frame(self) -> bool { matches!(self, Steady::HeldFrame { .. }) }
+}
+
+#[cfg(test)]
+mod steady_tests {
+    use super::*;
+
+    #[allow(non_snake_case)]
+    fn MS(n: u64) -> Duration { Duration::from_millis(n) }
+
+    /// A spinner's steps alone, as in his window while agents work (yaaihh N-1048): each is a timer's lone frame
+    /// that draws something new, and none starts the run, so nothing asks for a frame after it.
+    #[test]
+    fn a_loops_steps_start_no_steady_run_and_ask_for_no_frame_after_them() {
+        let t0 = Instant::now();
+        let mut steady = Steady::Rest;
+        for i in 0..20 {
+            let now = t0 + MS(100 * i);
+            let (next, asked) = steady.step(SteadyEvent::drew(true, true, false, true, now));
+            assert_eq!((next, asked), (Steady::Rest, false), "step {i} starts no run");
+            let (next, again) = next.step(SteadyEvent::Rests { now });
+            assert_eq!((next, again), (Steady::Rest, false), "and asks for no second frame of the same picture");
+            steady = next;
+        }
+    }
+
+    /// A pointer's frame starts the run as before; a loop's step inside it does not move its end.
+    #[test]
+    fn a_hover_starts_the_run_and_a_step_inside_it_does_not_renew_it() {
+        let t0 = Instant::now();
+        let (held, asked) = Steady::Rest.step(SteadyEvent::drew(true, false, false, true, t0));
+        assert_eq!((held, asked), (Steady::Hold { until: t0 + STEADY }, false), "the hover's frame starts the run");
+        let (held, again) = held.step(SteadyEvent::Rests { now: t0 });
+        assert_eq!((held, again), (Steady::HeldFrame { until: t0 + STEADY }, true), "the run asks for the next frame");
+        let (held, _) = held.step(SteadyEvent::drew(false, false, false, true, t0 + MS(16)));
+        assert_eq!(held, Steady::Hold { until: t0 + STEADY });
+        let (held, _) = held.step(SteadyEvent::drew(true, true, false, true, t0 + MS(500)));
+        assert_eq!(held, Steady::Hold { until: t0 + STEADY }, "a step half way through leaves the run's end where the hover put it");
+        let (rest, again) = held.step(SteadyEvent::Rests { now: t0 + STEADY + MS(100) });
+        assert_eq!((rest, again), (Steady::Rest, false), "and it ends a second after the hover");
+    }
+
+    /// A fade's frames start and renew the run, the first too when a timer asked for it (a poll whose update fades
+    /// a row in): while something animates no frame is a timer's lone frame.
+    #[test]
+    fn a_fade_starts_the_run_even_when_a_timer_asked_for_its_first_frame() {
+        let t0 = Instant::now();
+        let (held, _) = Steady::Rest.step(SteadyEvent::drew(true, true, true, true, t0));
+        assert_eq!(held, Steady::Hold { until: t0 + STEADY }, "the fade's first frame starts the run");
+        let (held, _) = held.step(SteadyEvent::drew(true, false, true, true, t0 + MS(150)));
+        assert_eq!(held, Steady::Hold { until: t0 + MS(150) + STEADY }, "each frame of the fade renews it");
+    }
+
+    /// A window that isn't focused holds no run, whatever asked for its frame.
+    #[test]
+    fn a_window_without_focus_holds_no_run() {
+        let t0 = Instant::now();
+        assert_eq!(Steady::Rest.step(SteadyEvent::drew(true, false, true, false, t0)), (Steady::Rest, false));
+    }
 }
