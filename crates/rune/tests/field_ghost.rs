@@ -1,6 +1,9 @@
 //! `El::ghost`: faint text right after a field's caret, drawn only, as an editor's inline completion.
-use super::*;
-use crate::{TextEdit, TextStyle, text_input};
+//!
+//! An integration test, so it builds rune as a library: rune's own lib tests need one rustc of about 18 GB, over the
+//! build machine's 10 GB a job.
+use rune::render::{Instance, KIND_GLYPH};
+use rune::{Color, Cx, El, Env, Runtime, TextEdit, TextStyle, col, text_input};
 
 struct Form {
     field: TextEdit,
@@ -32,7 +35,7 @@ fn glyphs(rt: &Runtime<Form>) -> Vec<Instance> {
 }
 
 fn content(rt: &Runtime<Form>) -> String {
-    rt.nodes.iter().find(|n| n.key.as_deref() == Some("field")).and_then(|n| n.text.as_ref()).unwrap().content.clone()
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some("field")).and_then(|e| e.text).unwrap()
 }
 
 /// Its glyphs stand right of the caret, on the caret's line, and nothing of the text moves: not its content, its
