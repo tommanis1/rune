@@ -77,6 +77,21 @@ impl El {
         self.style.set_width(percent(1.0));
         self
     }
+    /// Width CSS `min-content`: as narrow as its content can wrap, its longest words and what has a width of its own.
+    /// As the one content of an [`El::scroll_x`] viewport it is also at least the viewport's width: it fills the
+    /// viewport and wraps to it, and only what cannot wrap below that makes it wider and scroll (content without a
+    /// width, or `w_full`, is laid out unwrapped instead). A `w_full` row in it measures its items' minimums there.
+    #[inline]
+    pub fn w_min_content(mut self) -> Self {
+        self.set_w_min_content();
+        self
+    }
+    /// [`El::w_min_content`] in place.
+    #[inline]
+    pub fn set_w_min_content(&mut self) -> &mut Self {
+        self.style.set_width(Dimension::min_content());
+        self
+    }
     /// Width as a fraction of the parent's (CSS `width: 40%` is `.w_frac(0.4)`).
     #[inline]
     pub fn w_frac(mut self, f: f32) -> Self {
