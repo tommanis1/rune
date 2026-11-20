@@ -204,6 +204,39 @@ impl Shape {
     }
 }
 
+impl Shape {
+    /// This shape with each stroke cut into dashes `dash` points long and `gap` points apart, from
+    /// its start (SVG's `stroke-dasharray`), each dash the stretch [`Self::trimmed`] would keep there,
+    /// with the stroke's own width, caps and colour; a closed stroke runs round to its start. Fills
+    /// stay whole (an arrowhead on a dashed line). A `dash` or `gap` of 0 or less leaves it as it is.
+    pub fn dashed(&self, dash: f32, gap: f32) -> Shape {
+        if !(dash > 0.0 && gap > 0.0) {
+            return self.clone();
+        }
+        let mut ops = Vec::new();
+        for op in &self.ops {
+            let Op::Stroke { points, closed, width, cap, color } = op else {
+                ops.push(op.clone());
+                continue;
+            };
+            let mut ring = points.clone();
+            if *closed && points.len() > 2 {
+                ring.push(points[0]);
+            }
+            let len: f32 = ring.windows(2).map(|w| dist(w[0], w[1])).sum();
+            let mut at = 0.0;
+            while at < len {
+                let cut = slice(&ring, at, (at + dash).min(len));
+                if cut.len() >= 2 {
+                    ops.push(Op::Stroke { points: cut, closed: false, width: *width, cap: *cap, color: *color });
+                }
+                at += dash + gap;
+            }
+        }
+        Shape { ops, view_box: self.view_box }
+    }
+}
+
 /// How many points of line a fill fades in over as [`Shape::drawn`] reaches it.
 pub const DRAW_RAMP: f32 = 8.0;
 
