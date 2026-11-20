@@ -30,3 +30,19 @@ fn a_dashed_shape_cuts_each_stroke_into_dashes_and_keeps_its_fills() {
     assert_eq!(s.dashed(0.0, 5.0), s);
     assert_eq!(s.dashed(5.0, 0.0), s);
 }
+
+#[test]
+fn a_closed_stroke_trims_and_dashes_along_one_ring() {
+    let w = Color::WHITE;
+    let butt = |pts: Vec<[f32; 2]>| Shape::new().stroke_with(pts, false, 1.0, rune::LineCap::Butt, w);
+    let sq = Shape::new().stroke_with(vec![[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]], true, 1.0, rune::LineCap::Butt, w);
+    // 16 points round: the first half, then the second back to the start
+    assert_eq!(sq.trimmed(0.0, 0.5), butt(vec![[0.0, 0.0], [4.0, 0.0], [4.0, 4.0]]));
+    assert_eq!(sq.trimmed(0.5, 1.0), butt(vec![[4.0, 4.0], [0.0, 4.0], [0.0, 0.0]]));
+    // the same ring dashed: one dash of 16 is the whole way round, open
+    assert_eq!(sq.dashed(16.0, 1.0), butt(vec![[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0], [0.0, 0.0]]));
+    // a closed stroke of two points has no way back: as long as its one segment either way
+    let two = Shape::new().stroke_with(vec![[0.0, 0.0], [4.0, 0.0]], true, 1.0, rune::LineCap::Butt, w);
+    assert_eq!(two.trimmed(0.0, 0.5), butt(vec![[0.0, 0.0], [2.0, 0.0]]));
+    assert_eq!(two.dashed(2.0, 2.0), butt(vec![[0.0, 0.0], [2.0, 0.0]]));
+}

@@ -158,10 +158,7 @@ impl Shape {
         if start <= 0.0 && t >= 1.0 {
             return self.clone();
         }
-        let len = |points: &[[f32; 2]], closed: bool| {
-            let open: f32 = points.windows(2).map(|w| dist(w[0], w[1])).sum();
-            open + if closed && points.len() > 2 { dist(points[points.len() - 1], points[0]) } else { 0.0 }
-        };
+        let len = |points: &[[f32; 2]], closed: bool| length(&ring(points, closed));
         let total: f32 = self.ops.iter().map(|op| if let Op::Stroke { points, closed, .. } = op { len(points, *closed) } else { 0.0 }).sum();
         let (from, at) = (start * total, t * total);
         let mut done = 0.0;
@@ -174,11 +171,7 @@ impl Shape {
                     if lo <= done && hi >= done + l {
                         ops.push(op.clone());
                     } else if hi > lo {
-                        let mut ring = points.clone();
-                        if *closed {
-                            ring.push(points[0]);
-                        }
-                        let cut = slice(&ring, lo - done, hi - done);
+                        let cut = slice(&ring(points, *closed), lo - done, hi - done);
                         if cut.len() >= 2 {
                             ops.push(Op::Stroke { points: cut, closed: false, width: *width, cap: *cap, color: *color });
                         }
@@ -219,11 +212,8 @@ impl Shape {
                 ops.push(op.clone());
                 continue;
             };
-            let mut ring = points.clone();
-            if *closed && points.len() > 2 {
-                ring.push(points[0]);
-            }
-            let len: f32 = ring.windows(2).map(|w| dist(w[0], w[1])).sum();
+            let ring = ring(points, *closed);
+            let len = length(&ring);
             let mut at = 0.0;
             while at < len {
                 let cut = slice(&ring, at, (at + dash).min(len));
@@ -239,6 +229,21 @@ impl Shape {
 
 /// How many points of line a fill fades in over as [`Shape::drawn`] reaches it.
 pub const DRAW_RAMP: f32 = 8.0;
+
+/// A stroke's points as one polyline: a closed one of three or more points runs back to its
+/// first, so [`Shape::trimmed`] and [`Shape::dashed`] measure and cut the same line.
+fn ring(points: &[[f32; 2]], closed: bool) -> Vec<[f32; 2]> {
+    let mut ring = points.to_vec();
+    if closed && points.len() > 2 {
+        ring.push(points[0]);
+    }
+    ring
+}
+
+/// A polyline's length.
+fn length(points: &[[f32; 2]]) -> f32 {
+    points.windows(2).map(|w| dist(w[0], w[1])).sum()
+}
 
 /// The polyline `points` from `from` to `to` along its length (`from` < `to`).
 fn slice(points: &[[f32; 2]], from: f32, to: f32) -> Vec<[f32; 2]> {
