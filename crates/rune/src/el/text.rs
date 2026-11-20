@@ -409,6 +409,20 @@ impl El {
         }
         self
     }
+    /// Faint text right after this field's caret, as an editor's inline completion: the rest of
+    /// the word the caret ends, which a key of the app's (Tab, say) then puts in. It is drawn
+    /// only: never part of the text, its layout, selection, copy or undo. It stands on the
+    /// caret's line in the field's own style, in `color`, unwrapped and cut at the field's edge,
+    /// while the field has the focus, a collapsed caret and no composition, left to right only.
+    /// Over the line, not in it, so the app gives one only where nothing follows the caret on
+    /// its line. Empty for none.
+    pub fn ghost(mut self, rest: impl Into<String>, color: Color) -> Self {
+        if let Some(i) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
+            i.ghost = rest.into();
+            i.ghost_color = color;
+        }
+        self
+    }
     pub fn placeholder(mut self, s: impl Into<String>, c: Color) -> Self {
         if let Some(i) = self.cold.get_mut_if_some().and_then(|c| c.input.as_deref_mut()) {
             i.placeholder = s.into();
