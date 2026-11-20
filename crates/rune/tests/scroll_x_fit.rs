@@ -1,12 +1,14 @@
-//! `El::w_fit` as a horizontal scroll viewport's content: it fills the viewport and wraps its words to it, and only
-//! what cannot wrap below the viewport's width makes it wider, so it scrolls. Content with no width, or `w_full`, is
-//! laid out unwrapped (`scroll_x`'s doc), so it scrolls whenever its words are longer than the viewport.
-use rune::{Cx, El, Env, Runtime, col, el, text};
+//! `El::w_min_content` as a horizontal scroll viewport's content: it fills the viewport and wraps its words to it,
+//! and only what cannot wrap below the viewport's width makes it wider, so it scrolls; a `w_full` row of growing
+//! columns in it counts their minimums, as a program picture's arms. Content with no width, or `w_full`, is laid out
+//! unwrapped (`scroll_x`'s doc), so it scrolls whenever its words are longer than the viewport.
+use rune::{Cx, El, Env, Runtime, col, el, row, text};
 
 struct S {
-    /// What the content cannot be narrower than: a block this wide in it.
+    /// What the content cannot be narrower than: a `w_full` row of two growing columns, each holding a block half
+    /// this wide.
     least: f32,
-    /// The content's width: `w_fit` or, as before, none.
+    /// The content's width: `w_min_content` or, as before, none.
     fit: bool,
     /// Its words.
     words: &'static str,
@@ -15,8 +17,9 @@ struct S {
 const WORDS: &str = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen";
 
 fn view(s: &S, _: &mut Cx<S>) -> El {
-    let content = col().key("content").child(text(s.words).wrap().key("words")).child(el().key("block").w(s.least).h(10.0));
-    let content = if s.fit { content.w_fit() } else { content };
+    let half = || col().grow(1.0).child(el().w(s.least / 2.0).h(10.0));
+    let content = col().key("content").child(text(s.words).wrap().key("words")).child(row().key("row").w_full().child(half()).child(half()));
+    let content = if s.fit { content.w_min_content() } else { content };
     col().w_full().h_full().child(col().key("view").w_full().scroll_x().child(content))
 }
 
@@ -39,7 +42,7 @@ fn rect(rt: &Runtime<S>, key: &str) -> [f32; 4] {
 }
 
 #[test]
-fn fit_content_fills_the_viewport_and_wraps_to_it() {
+fn min_content_fills_the_viewport_and_wraps_to_it() {
     let rt = app(S { least: 40.0, fit: true, words: WORDS });
     let (c, w) = (rect(&rt, "content"), rect(&rt, "words"));
     assert!((c[2] - 300.0).abs() < 0.5, "as wide as the viewport: {c:?}");
@@ -53,10 +56,11 @@ fn fit_content_fills_the_viewport_and_wraps_to_it() {
 }
 
 #[test]
-fn fit_content_wider_only_by_what_cannot_wrap_and_then_it_scrolls() {
+fn min_content_wider_only_by_what_cannot_wrap_and_then_it_scrolls() {
     let mut rt = app(S { least: 500.0, fit: true, words: WORDS });
     let c = rect(&rt, "content");
     assert!((c[2] - 500.0).abs() < 0.5, "as wide as what cannot wrap: {c:?}");
+    assert!((rect(&rt, "row")[2] - 500.0).abs() < 0.5, "its row too: {:?}", rect(&rt, "row"));
     rt.wheel_xy(150.0, 20.0, -400.0, 0.0);
     settle(&mut rt);
     let moved = rect(&rt, "content");
