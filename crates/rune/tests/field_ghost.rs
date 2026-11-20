@@ -95,6 +95,9 @@ fn a_long_ghost_stays_on_its_line_cut_at_the_fields_edge() {
     let ghost: Vec<Instance> = glyphs(&rt).into_iter().filter(|g| !before.iter().any(|b| b.rect == g.rect)).collect();
     assert!(ghost.iter().any(|g| g.rect[0] + g.rect[2] > right), "the ghost runs past the edge");
     assert!(ghost.iter().all(|g| g.clip[2] <= right + 0.5), "and is cut there");
-    let line = ghost[0].rect[1] + ghost[0].rect[3];
-    assert!(ghost.iter().all(|g| (g.rect[1] + g.rect[3] - line).abs() <= 6.0), "on one line");
+    // A glyph's rect is its ink, so its bottom is not the baseline (an apostrophe ends high, a `g` low): one line is
+    // all the ink within one line's height, where a second line would add a line's height of 14 px type.
+    let top = ghost.iter().map(|g| g.rect[1]).fold(f32::MAX, f32::min);
+    let bottom = ghost.iter().map(|g| g.rect[1] + g.rect[3]).fold(f32::MIN, f32::max);
+    assert!(bottom - top < 24.0, "on one line: its ink spans {top}..{bottom}");
 }
