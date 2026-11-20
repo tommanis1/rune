@@ -5,6 +5,10 @@
 use rune::{El, TextStyle, col, el, row, text};
 use crate::{ControlSize, IconButton, IconButtonVariant, Kit, shadows};
 
+/// How tall the panel is: the standard 368 points, its content's height, or the window's.
+#[derive(Clone, Copy, PartialEq)]
+enum Height { Standard, Fit, Fill }
+
 pub struct Dialog {
     key: String,
     title: String,
@@ -13,14 +17,14 @@ pub struct Dialog {
     open: bool,
     outside: bool,
     width: f32,
-    fit: bool,
+    height: Height,
     close: Option<Box<dyn FnOnce(El) -> El>>,
     button: Option<Box<dyn FnOnce(El) -> El>>,
 }
 impl Dialog {
     pub fn new(key: impl Into<String>, title: impl Into<String>) -> Self {
         Self { key: key.into(), title: title.into(), description: None, body: Vec::new(), open: false,
-            outside: true, width: 480.0, fit: false, close: None, button: None }
+            outside: true, width: 480.0, height: Height::Standard, close: None, button: None }
     }
     pub fn open(mut self, open: bool) -> Self { self.open = open; self }
     pub fn description(mut self, description: impl Into<String>) -> Self { self.description = Some(description.into()); self }
@@ -29,7 +33,12 @@ impl Dialog {
     /// Sizes the panel to its header and body instead of the standard 368 point height, for
     /// short dialogs such as a confirmation. Content taller than the window isn't scrolled, so
     /// put a scroll view in the body if it can grow.
-    pub fn fit(mut self) -> Self { self.fit = true; self }
+    pub fn fit(mut self) -> Self { self.height = Height::Fit; self }
+    /// Makes the panel as tall as the window less the layer's 16 point margin, for content that
+    /// can be long, such as a log or a whole file. The body takes what the header leaves: give
+    /// it one scroll view with `.grow(1.0)`, and the header and its Close stay at the top while
+    /// the body scrolls. The panel follows the window's height when the window is resized.
+    pub fn fill(mut self) -> Self { self.height = Height::Fill; self }
     pub fn click_outside(mut self, close: bool) -> Self { self.outside = close; self }
     pub fn on_close<S: 'static>(mut self, f: impl Fn(&mut S) + Clone + 'static) -> Self {
         let button = f.clone();
@@ -52,7 +61,11 @@ impl Dialog {
             title = title.child(text(description).font(k.ty.ui.lh(20.0)).color(k.c.text_muted));
         }
         let body = col().key("body").w_full().children(self.body);
-        let (panel, body) = if self.fit { (col(), body) } else { (col().h(368.0), body.grow(1.0)) };
+        let (panel, body) = match self.height {
+            Height::Standard => (col().h(368.0), body.grow(1.0)),
+            Height::Fit => (col(), body),
+            Height::Fill => (col().h_full().min_h(0.0), body.grow(1.0).min_h(0.0)),
+        };
         let panel = panel.description(self.description.unwrap_or_default());
         let panel = shadows(k, panel.key(format!("{}-dialog", self.key)).role("dialog").label(self.title.clone())
             .w_full().max_w(self.width).radius(6.0).fill(k.c.layer_01)
