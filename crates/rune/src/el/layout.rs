@@ -77,6 +77,21 @@ impl El {
         self.style.set_width(percent(1.0));
         self
     }
+    /// Width CSS `fit-content`: what its parent offers, its content wrapped to that, never narrower than its
+    /// min-content nor wider than its max-content. As the one content of an [`El::scroll_x`] viewport it is also at
+    /// least the viewport's width: it fills the viewport and wraps to it, and only what cannot wrap below that makes it
+    /// wider and scrolls (content without a width, or `w_full`, is laid out unwrapped instead).
+    #[inline]
+    pub fn w_fit(mut self) -> Self {
+        self.set_w_fit();
+        self
+    }
+    /// [`El::w_fit`] in place.
+    #[inline]
+    pub fn set_w_fit(&mut self) -> &mut Self {
+        self.style.set_width(Dimension::fit_content());
+        self
+    }
     /// Width as a fraction of the parent's (CSS `width: 40%` is `.w_frac(0.4)`).
     #[inline]
     pub fn w_frac(mut self, f: f32) -> Self {
