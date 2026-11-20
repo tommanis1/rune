@@ -87,10 +87,14 @@ fn no_ghost_with_a_selection_or_without_the_focus() {
 #[test]
 fn a_long_ghost_stays_on_its_line_cut_at_the_fields_edge() {
     let mut rt = form("thre", "");
-    let size = rt.presented("field").unwrap().0;
+    let (size, before) = (rt.presented("field").unwrap().0, glyphs(&rt));
     rt.update(|s, _| s.ghost = "ad and then a long tail of words that runs far past the field's right edge".into());
     rt.frame(0.0);
     assert_eq!(rt.presented("field").unwrap().0, size, "no second line");
     let right = size[0] + size[2];
-    assert!(glyphs(&rt).iter().all(|g| g.clip[2] <= right + 0.5), "cut at the field's edge");
+    let ghost: Vec<Instance> = glyphs(&rt).into_iter().filter(|g| !before.iter().any(|b| b.rect == g.rect)).collect();
+    assert!(ghost.iter().any(|g| g.rect[0] + g.rect[2] > right), "the ghost runs past the edge");
+    assert!(ghost.iter().all(|g| g.clip[2] <= right + 0.5), "and is cut there");
+    let line = ghost[0].rect[1] + ghost[0].rect[3];
+    assert!(ghost.iter().all(|g| (g.rect[1] + g.rect[3] - line).abs() <= 6.0), "on one line");
 }
