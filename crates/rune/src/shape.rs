@@ -227,6 +227,22 @@ impl Shape {
     }
 }
 
+/// A filled arrowhead's three corners, for [`Shape::fill`]: its tip at `tip`, pointing along `dir`
+/// (a unit vector), `len` points from the tip back to its base and `width` across the base. A line
+/// drawn to the tip runs under it.
+///
+/// ```
+/// use rune::{Color, Shape, shape::arrowhead};
+/// let down = Shape::new().line([6.0, 0.0], [6.0, 20.0], 1.5, rune::LineCap::Butt, Color::WHITE)
+///     .fill(arrowhead([6.0, 20.0], [0.0, 1.0], 7.0, 8.0), Color::WHITE);
+/// # let _ = down;
+/// ```
+pub fn arrowhead(tip: [f32; 2], dir: [f32; 2], len: f32, width: f32) -> Vec<[f32; 2]> {
+    let base = [tip[0] - dir[0] * len, tip[1] - dir[1] * len];
+    let n = [-dir[1] * width / 2.0, dir[0] * width / 2.0];
+    vec![tip, [base[0] + n[0], base[1] + n[1]], [base[0] - n[0], base[1] - n[1]]]
+}
+
 /// How many points of line a fill fades in over as [`Shape::drawn`] reaches it.
 pub const DRAW_RAMP: f32 = 8.0;
 
