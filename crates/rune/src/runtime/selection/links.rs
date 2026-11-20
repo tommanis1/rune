@@ -36,10 +36,11 @@ fn layout_len(n: &Node, spec: &TextSpec) -> usize {
     n.elided.map_or(spec.content.len(), |e| e.drawn_len(spec.content.len()))
 }
 
-/// Line boxes of bytes `start..end` in layout device px, with each box's line index.
-fn boxes(layout: &Layout<Ink>, len: usize, start: u32, end: u32) -> Vec<(parley::BoundingBox, usize)> {
+/// Line boxes of bytes `start..end` in layout device px, with each box's line index: the glyphs'; with `chips`, a
+/// pill among them whole, its chip's room before and after its label too, as a selection takes it (`rects.rs`).
+fn boxes(layout: &Layout<Ink>, len: usize, start: u32, end: u32, chips: bool) -> Vec<(parley::BoundingBox, usize)> {
     let (a, b) = ((start as usize).min(len), (end as usize).min(len));
-    crate::text::range_boxes(layout, a, b, false)
+    crate::text::range_boxes(layout, a, b, chips)
 }
 
 /// The link paints to draw this frame, by byte range, with the resting span's `bg_pad`.
@@ -55,7 +56,7 @@ impl LinkFx {
     /// Backgrounds and underlines (device px, layout top-left at `origin`).
     pub(super) fn decos(&self, layout: &Layout<Ink>, len: usize, s: f32, origin: [f32; 2], out: &mut Vec<PaintedDeco>) {
         for &(a, b, p, bg_pad, has_rings) in &self.0 {
-            for (bb, line) in boxes(layout, len, a, b) {
+            for (bb, line) in boxes(layout, len, a, b, false) {
                 let (x0, w) = (origin[0] + bb.x0 as f32, (bb.x1 - bb.x0) as f32);
                 if p.bg.is_some() || p.ring.is_some() {
                     let pad = bg_pad * s;
@@ -136,7 +137,9 @@ impl<S: 'static> Runtime<S> {
             .map_or(self.nodes[i].target, |d| [d[0], d[1], d[0] + d[2], d[1] + d[3]])
     }
 
-    /// Node `i`'s link line boxes in window points (x0, y0, x1, y1) for border box `rect`.
+    /// Node `i`'s link line boxes in window points (x0, y0, x1, y1) for border box `rect`: where each takes the
+    /// pointer. A link drawn as a pill takes its whole chip, so a press on the chip's rim is the link's, never a
+    /// press through to what is under the text (docket-edge8's 52837400; the owner's one-click choices, N-1104 p501).
     pub(super) fn link_boxes(&self, i: usize, rect: [f32; 4]) -> Vec<(usize, [f32; 4])> {
         let n = &self.nodes[i];
         let (Some(spec), Some(layout)) = (&n.text, &n.text_layout) else { return Vec::new() };
@@ -147,7 +150,7 @@ impl<S: 'static> Runtime<S> {
         let mut out = Vec::new();
         for (k, l) in spec.links.iter().enumerate() {
             let (a, b) = drawn(n, l.start, l.end);
-            for (bb, _) in boxes(layout, layout_len(n, spec), a, b) {
+            for (bb, _) in boxes(layout, layout_len(n, spec), a, b, true) {
                 out.push((k, [ox + bb.x0 as f32 / px, oy + bb.y0 as f32 / px, ox + bb.x1 as f32 / px, oy + bb.y1 as f32 / px]));
             }
         }
@@ -426,7 +429,7 @@ impl<S: 'static> Runtime<S> {
         let mut out = Vec::new();
         for (k, h) in spec.highlights.iter().enumerate() {
             let (a, b) = drawn(n, h.start, h.end);
-            for (bb, _) in boxes(layout, len, a, b) {
+            for (bb, _) in boxes(layout, len, a, b, false) {
                 out.push((k, [ox + bb.x0 as f32 / px, oy + bb.y0 as f32 / px, ox + bb.x1 as f32 / px, oy + bb.y1 as f32 / px]));
             }
         }
