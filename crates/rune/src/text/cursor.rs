@@ -224,9 +224,10 @@ pub(crate) fn move_line(layout: &Layout<Ink>, byte: usize, down: bool) -> Option
 }
 
 /// Line boxes (`(BoundingBox, line_idx)`) covering bytes `a..b` of `layout`. When `pill_boxes`
-/// is true, a selected pill's leading and trailing chip boxes are included in the highlight;
-/// when false (underlines, strikethroughs, link hit boxes), inline boxes are excluded so they
-/// never bleed into a neighbouring cluster's box.
+/// is true, a pill's leading and trailing chip boxes are included: a selection's highlight, and a
+/// link's hit boxes, so a press on a link's chip is the link's (`selection::links`); when false
+/// (underlines, strikethroughs, a link's paint), inline boxes are excluded so they never bleed
+/// into a neighbouring cluster's box.
 pub(crate) fn range_boxes(
     layout: &Layout<Ink>,
     a: usize,
