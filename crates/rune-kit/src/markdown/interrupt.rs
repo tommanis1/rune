@@ -96,10 +96,8 @@ impl<'a, I: Iterator<Item = Ev<'a>>> ListInterrupts<'a, I> {
 }
 
 /// The number and marker length (`4. `) a line's first text opens with, when that text starts
-/// its line (after any indent or quote marks) and something follows the marker. After a break
-/// in a paragraph, outside emphasis, links and images, such a line is drawn as a list's item
-/// ([`list_interrupts`]); another reader of the same words asks it which lines those are.
-pub fn marker(src: &str, text: &Range<usize>, t: &str) -> Option<(u64, usize)> {
+/// its line (after any indent or quote marks) and something follows the marker.
+fn marker(src: &str, text: &Range<usize>, t: &str) -> Option<(u64, usize)> {
     let line_start = src[..text.start].rfind('\n').map_or(0, |i| i + 1);
     if !src[line_start..text.start].chars().all(|c| matches!(c, ' ' | '\t' | '>')) {
         return None;
