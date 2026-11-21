@@ -75,7 +75,8 @@ pub use crate::syntax::Syntax;
 use links::{LinkHelp, LinkLook, LinkRing, LinkWire};
 pub use cache::parse_cached;
 pub use highlight::{Highlight, HighlightItem};
-pub use parser::parse;
+pub use interrupt::marker as list_marker;
+pub use parser::{OPTIONS, parse};
 
 use autolink::autolink_inline;
 use cache::{doc_cached, stream_cached};

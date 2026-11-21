@@ -405,6 +405,10 @@ fn map_code_span(src: &str, range: Range<usize>, rendered: &str, offset: usize, 
     }
 }
 
+/// The Markdown read: CommonMark with GitHub's strikethrough, tables and task lists. Another reader of words drawn
+/// here (yaaihh splits them around a comment box) takes the same, so it reads them as they are drawn.
+pub const OPTIONS: Options = Options::ENABLE_STRIKETHROUGH.union(Options::ENABLE_TABLES).union(Options::ENABLE_TASKLISTS);
+
 /// Parses `src` into blocks. Unclosed constructs are closed at the end of input.
 pub fn parse(src: &str) -> Vec<Block> {
     parse_doc(src, true).0
@@ -432,8 +436,7 @@ pub(super) fn parse_doc_tail(src: &str, autolink: bool) -> (ParsedDoc, Tail) {
         image_dests: Vec::new(),
         tail: Tail::None,
     };
-    let opts = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
-    let mut events = super::interrupt::list_interrupts(src, Parser::new_ext(src, opts).into_offset_iter());
+    let mut events = super::interrupt::list_interrupts(src, Parser::new_ext(src, OPTIONS).into_offset_iter());
     while let Some((ev, range)) = events.next() {
         let starts_block = matches!(
             ev,
