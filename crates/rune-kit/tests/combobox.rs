@@ -221,6 +221,29 @@ fn filtering_springs_the_popup_height_and_fades_rows() {
     assert_eq!(find(&rt, "empty").unwrap().opacity, 1.0);
 }
 
+fn wide_view(s: &State, _: &mut Cx<State>) -> El {
+    let options: Vec<_> = (0..20).map(|i| ComboboxOption::new(format!("item-{i}"), format!("Model {i:03}"))).collect();
+    let mut layer = Vec::new();
+    let body = Combobox::new("models", &s.combo, &options, |s: &mut State| &mut s.combo)
+        .width(388.0).current(s.chosen.as_deref()).build(&Kit::neutral(true), &mut layer);
+    rune_kit::root(rune::col().child(body), layer)
+}
+
+/// The list is as wide as its field, past a popover's own 320 too, so the chosen row and its mark are inside it
+/// (yaaihh's New agent, its Model field of 388).
+#[test]
+fn the_list_is_as_wide_as_its_field() {
+    let mut s = State { chosen: Some("item-3".into()), ..State::default() };
+    s.combo.step(rune_kit::ComboboxEvent::Toggle { current: Some("item-3") });
+    let mut rt = Runtime::new(s, wide_view, (600.0, 400.0), Env::new(true, 1.0));
+    rt.settle_all();
+    rt.frame(0.0);
+    let find = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("{key}")).rect;
+    let (field, list, row) = (find("models-value-trigger"), find("models-content"), find("models-option-item-3"));
+    assert!((field[2] - 388.0).abs() < 0.5 && (list[2] - 388.0).abs() < 0.5, "field {field:?}, list {list:?}");
+    assert!(row[0] >= list[0] && row[0] + row[2] <= list[0] + list[2] + 0.5, "the chosen row in the list: {row:?} {list:?}");
+}
+
 fn tall_view(s: &State, _: &mut Cx<State>) -> El {
     let options: Vec<_> = (0..200).map(|i| ComboboxOption::new(format!("item-{i}"), format!("Model {i:03}"))).collect();
     let mut layer = Vec::new();

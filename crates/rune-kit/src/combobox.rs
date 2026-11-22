@@ -170,7 +170,8 @@ impl<S: 'static> Combobox<S> {
     pub fn placeholder(mut self, text: impl Into<String>) -> Self { self.placeholder = text.into(); self }
     pub fn search_placeholder(mut self, text: impl Into<String>) -> Self { self.search_placeholder = text.into(); self }
     pub fn empty_message(mut self, text: impl Into<String>) -> Self { self.empty = text.into(); self }
-    /// The popover's width, 280 by default; the trigger keeps its own.
+    /// The width of the list, and of the field when the combobox draws its own, 280 by default: the list is as wide
+    /// as its field, so a chosen row's mark is inside it. A custom [`Self::trigger`] keeps its own width.
     pub fn width(mut self, width: f32) -> Self { self.width = width; self }
     /// The tallest the result list grows, 192 by default. A window with less room below (or
     /// above) the trigger shortens it further, and it scrolls.
@@ -208,7 +209,7 @@ impl<S: 'static> Combobox<S> {
                 }
             });
         }
-        let mut popover = Popover::new(&self.key).trigger(trigger).label(name.clone()).placement(self.placement).padding(0.0)
+        let mut popover = Popover::new(&self.key).trigger(trigger).label(name.clone()).placement(self.placement).padding(0.0).width(self.width)
             .open(self.state.is_open() && !self.disabled);
         let access = self.access.clone();
         popover = popover.on_close(move |s: &mut S| access(s).close());
