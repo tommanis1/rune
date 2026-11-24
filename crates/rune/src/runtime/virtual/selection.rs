@@ -71,6 +71,8 @@ pub(crate) struct PinnedSelection {
     pub unmounted: HashMap<usize, El>,
     pub group_path: Option<String>,
     pub inert: bool,
+    /// The rows' page (`El::select_texts`): `selectable::page_step`'s pair.
+    pub page: (bool, bool),
 }
 
 impl std::fmt::Debug for PinnedSelection {
@@ -100,6 +102,7 @@ pub(crate) fn collect_virtual_row_selection(
     row_index: usize,
     list_group: Option<&str>,
     list_inert: bool,
+    list_page: (bool, bool),
     texts: &mut Vec<OffscreenText>,
     copy_providers: &mut Vec<(String, SelectionCopy)>,
 ) {
@@ -107,7 +110,7 @@ pub(crate) fn collect_virtual_row_selection(
     let row_path = format!("{list_path}/{row_key}");
     walk_row_el(
         row_el, list_path, row_key, row_index, &row_path, "",
-        list_group, list_inert, &mut order_in_row, texts, copy_providers,
+        list_group, list_inert, list_page, &mut order_in_row, texts, copy_providers,
     );
 }
 
@@ -121,20 +124,25 @@ fn walk_row_el<'a>(
     rel_path: &str,
     parent_group: Option<&'a str>,
     parent_inert: bool,
+    parent_page: (bool, bool),
     order_in_row: &mut usize,
     texts: &mut Vec<OffscreenText>,
     copy_providers: &mut Vec<(String, SelectionCopy)>,
 ) {
     let inert = parent_inert || el.flags.has(crate::el::ElFlags::INERT);
-    let group = if el.flags.has(crate::el::ElFlags::SELECTION_GROUP) { Some(path) } else { parent_group };
+    // a page takes in the groups inside it, as flatten has it (`selectable::page_group`)
+    let own_page = el.page_say();
+    let group = if crate::runtime::selectable::page_group(own_page, el.flags.has(crate::el::ElFlags::SELECTION_GROUP), parent_page) { Some(path) } else { parent_group };
+    let page = crate::runtime::selectable::page_step(own_page, parent_page);
     if !inert && let Some(f) = el.handlers.get().and_then(|h| h.selection_copy.as_ref()) {
         copy_providers.push((path.to_owned(), f.clone()));
     }
     let is_row = el.style.display() == Display::Flex
         && matches!(el.style.flex_direction(), FlexDirection::Row | FlexDirection::RowReverse);
     let mut had_child_text = false;
-    if !inert && el.cold.input.is_none() && let Some(t) = &el.text && t.selectable && !t.redacted {
+    if !inert && el.cold.input.is_none() && let Some(t) = &el.text && (t.selectable || page.1) && !t.redacted {
         let mut spec = TextSpec::clone(t);
+        spec.selectable = true;
         spec.apply_case();
         texts.push(OffscreenText {
             list_path: list_path.to_owned(),
@@ -157,7 +165,7 @@ fn walk_row_el<'a>(
         let before_len = texts.len();
         walk_row_el(
             child, list_path, row_key, row_index, &child_path, &child_rel,
-            group, inert, order_in_row, texts, copy_providers,
+            group, inert, page, order_in_row, texts, copy_providers,
         );
         if texts.len() > before_len {
             if had_child_text {

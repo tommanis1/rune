@@ -178,6 +178,21 @@ fn apply_scroll_x_child(style: &mut CompactStyle, sx: ScrollXChild) {
     }
 }
 
+/// `El::select_texts` for a node whose own say is OWN, under PARENT: whether it is in a page, and
+/// whether its texts select by that page. Its own say first, else its parent's.
+fn page_of(own: Option<bool>, parent: Option<usize>, nodes: &[Node]) -> (bool, bool) {
+    crate::runtime::selectable::page_step(own, parent.map_or((false, false), |p| (nodes[p].in_page, nodes[p].page_texts)))
+}
+
+/// A page's text selectable, as `El::selectable(true)` makes one, but with no I-beam of its own:
+/// the pointer shows one over it where no element around it sets a cursor (`Runtime::cursor`).
+/// Never a text field's, nor secure text.
+fn page_text(text: &mut Option<crate::cold::SharedBox<TextSpec>>, input: Option<&InputSpec>, texts: bool) {
+    if texts && input.is_none() && let Some(t) = text && !t.selectable && !t.redacted {
+        t.selectable = true;
+    }
+}
+
 fn prepare_text(
     text: &mut Option<crate::cold::SharedBox<TextSpec>>,
     input: Option<&InputSpec>,
@@ -398,6 +413,7 @@ fn flatten_owned(
     let parent_flow = parent.map_or(crate::el::Flow::Ltr, |p| nodes[p].flow);
     let (flow, dir_effect) = crate::el::step_direction(parent_flow, crate::el::DirEvent::of(&el));
     let pin = crate::el::Pin::of(&el);
+    let own_page = el.page_say();
     let El { handlers, key, mut style, mut vis, vis_flags, mut text, children, memo, mut cold, scale: static_scale, .. } = el;
     let focus = cold.focus.clone();
     // Only a text field's element has to own its cold fields here; a memo placeholder shares them.
@@ -406,6 +422,8 @@ fn flatten_owned(
         apply_scroll_x_child(&mut style, sx);
     }
     let (measure, secure_measure) = prepare_text(&mut text, input.as_deref(), scale, flow);
+    let (in_page, page_texts) = page_of(own_page, parent, nodes);
+    page_text(&mut text, input.as_deref(), page_texts);
     take_foreground(&mut text, input.as_deref_mut(), &mut vis, memo_ctx.foreground);
     if vis.border_layout { lay_out_border(&mut style, &vis, scale); }
     if dir_effect == crate::el::DirEffect::Mirror {
@@ -512,7 +530,10 @@ fn flatten_owned(
         scale_track: false,
         group_fade: false,
         virtual_mount: flags.has(ElFlags::VIRTUAL_MOUNT),
-        selection_group: flags.has(ElFlags::SELECTION_GROUP),
+        // a page is one group, which takes in the groups and pages inside it
+        selection_group: crate::runtime::selectable::page_group(own_page, flags.has(ElFlags::SELECTION_GROUP), (parent.is_some_and(|p| nodes[p].in_page), false)),
+        in_page,
+        page_texts,
         window_drag: flags.window_drag(),
         ime_cursor: flags.has(ElFlags::IME_CURSOR),
         moved_stub: false,
@@ -605,6 +626,9 @@ fn flatten_ref(
     let parent_flow = parent.map_or(crate::el::Flow::Ltr, |p| nodes[p].flow);
     let (flow, dir_effect) = crate::el::step_direction(parent_flow, crate::el::DirEvent::of(el));
     let (measure, secure_measure) = prepare_text(&mut text, input.as_deref(), scale, flow);
+    let own_page = el.page_say();
+    let (in_page, page_texts) = page_of(own_page, parent, nodes);
+    page_text(&mut text, input.as_deref(), page_texts);
     let inert = flags.has(ElFlags::INERT) || parent.is_some_and(|p| nodes[p].inert);
     let mut vis = el.vis.clone();
     take_foreground(&mut text, input.as_deref_mut(), &mut vis, memo_ctx.foreground);
@@ -711,7 +735,10 @@ fn flatten_ref(
         scale_track: false,
         group_fade: false,
         virtual_mount: flags.has(ElFlags::VIRTUAL_MOUNT),
-        selection_group: flags.has(ElFlags::SELECTION_GROUP),
+        // a page is one group, which takes in the groups and pages inside it
+        selection_group: crate::runtime::selectable::page_group(own_page, flags.has(ElFlags::SELECTION_GROUP), (parent.is_some_and(|p| nodes[p].in_page), false)),
+        in_page,
+        page_texts,
         window_drag: flags.window_drag(),
         ime_cursor: flags.has(ElFlags::IME_CURSOR),
         moved_stub: false,

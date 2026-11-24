@@ -476,6 +476,30 @@ impl El {
         self.flags.set(ElFlags::SELECTION_GROUP, on);
         self
     }
+    /// Makes this element a page, as a web page is: every text inside it is [`El::selectable`]
+    /// without saying so, and they all select as one [`El::selection_group`], taking in the
+    /// groups inside it, so a drag from one text crosses into any other (a heading, a table cell,
+    /// another message) and Cmd+C copies what it crossed. `false` leaves the texts inside this
+    /// element as they say, for a control whose label isn't read as text (a button, a tab): kit's
+    /// controls say it, and a [`El::window_drag`] band says it unless it says otherwise, so a
+    /// press on a toolbar's title still moves the window. A text's own `selectable(true)` always
+    /// selects; links still open, rows keep their presses, and a page's text shows the I-beam
+    /// only where no element around it sets a cursor. Text fields and secure text are never
+    /// touched.
+    ///
+    /// ```ignore
+    /// col().select_texts(true).child(sidebar).child(main) // the whole window reads as a page
+    /// ```
+    pub fn select_texts(mut self, on: bool) -> Self {
+        self.cold_mut().select_texts = Some(on);
+        self
+    }
+    /// This element's own say on the page it is in ([`El::select_texts`]): what it said, else
+    /// `false` for a [`El::window_drag`] band, whose words are where a press moves the window (a
+    /// toolbar's title), not text to select.
+    pub(crate) fn page_say(&self) -> Option<bool> {
+        self.cold.select_texts.or((self.flags.window_drag() == crate::el::WindowDrag::Drag).then_some(false))
+    }
     /// What copying a text selection inside this element puts on the clipboard (Cmd+C and the
     /// Copy menu) instead of the selected text as drawn, so a document drawn from source can
     /// copy the source. `f` sees every [`El::selectable`] text inside this element that the

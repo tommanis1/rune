@@ -49,6 +49,9 @@ pub(crate) struct ElCold {
     pub(crate) aspect_fit: f32,
     /// `El::level` and `El::expanded`.
     pub(crate) a11y: A11y,
+    /// `El::select_texts`: `Some(true)` a page whose texts all select as one, `Some(false)` texts
+    /// a page leaves alone, `None` as the element around it.
+    pub(crate) select_texts: Option<bool>,
     #[cfg(debug_assertions)]
     pub(crate) scroll_source: Option<&'static std::panic::Location<'static>>,
     #[cfg(debug_assertions)]
@@ -87,6 +90,7 @@ impl Empty for ElCold {
         material: None,
         aspect_fit: 0.0,
         a11y: A11y::EMPTY,
+        select_texts: None,
         #[cfg(debug_assertions)]
         scroll_source: None,
         #[cfg(debug_assertions)]

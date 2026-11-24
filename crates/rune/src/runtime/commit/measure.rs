@@ -160,7 +160,7 @@ impl<S: 'static> Measurement<'_, S> {
         // Index-built rows build here, so memos inside them share the view's cache. A window that
         // fits its content lays its root out at its natural height, which nothing bounds.
         let bound = if self.fit_height { f32::INFINITY } else { self.viewport.1 };
-        self.window_tree(&mut root, "", 0, None, tx, force_all, bound, false, None);
+        self.window_tree(&mut root, "", 0, None, tx, force_all, bound, false, None, (false, false));
         root
     }
 
@@ -237,7 +237,9 @@ impl<S: 'static> Measurement<'_, S> {
     /// `bound` is the most `el` can be tall (see [`crate::el::virtual_list::height_bound`]); `scroll`
     /// is the scroll viewport `el` is the content of, whether it sticks to the bottom, and its bound.
     #[allow(clippy::too_many_arguments)]
-    fn window_tree(&mut self, el: &mut El, parent: &str, index: usize, scroll: Option<(&str, bool, f32)>, tx: &Tx, force_all: bool, bound: f32, inert: bool, group: Option<&str>) {
+    /// PAGE: the parent's page (`El::select_texts`), as `selectable::page_step` gives it.
+    #[allow(clippy::too_many_arguments)]
+    fn window_tree(&mut self, el: &mut El, parent: &str, index: usize, scroll: Option<(&str, bool, f32)>, tx: &Tx, force_all: bool, bound: f32, inert: bool, group: Option<&str>, page: (bool, bool)) {
         if !el.flags.has(ElFlags::HAS_VIRTUAL) {
             return;
         }
@@ -343,15 +345,17 @@ impl<S: 'static> Measurement<'_, S> {
             v.shown = shown;
             el.style.set_pad_top(v.pad_top + v.before);
             el.style.set_pad_bottom(v.pad_bottom + v.after);
-            self.populate_virtual_children(el, &path, source, inert, group);
+            self.populate_virtual_children(el, &path, source, inert, group, page);
         }
         let bounds = crate::el::virtual_list::child_bounds(&el.style, el.cold.scroll.is_some(), bound, &el.children);
         let scroll = el.cold.scroll.map(|s| (path.as_str(), s.stick_bottom, bound));
-        let child_group = if el.flags.has(ElFlags::SELECTION_GROUP) { Some(path.as_str()) } else { group };
+        let own_page = el.page_say();
+        let child_group = if selectable::page_group(own_page, el.flags.has(ElFlags::SELECTION_GROUP), page) { Some(path.as_str()) } else { group };
+        let child_page = selectable::page_step(own_page, page);
         for (i, child) in el.children.iter_mut().enumerate() {
             if !child.flags.has(ElFlags::HAS_VIRTUAL) { continue; }
             let bound = bounds.of(child);
-            self.window_tree(child, &path, i, scroll, tx, force_all, bound, inert, child_group);
+            self.window_tree(child, &path, i, scroll, tx, force_all, bound, inert, child_group, child_page);
         }
     }
 
@@ -468,12 +472,17 @@ impl<S: 'static> Measurement<'_, S> {
         source: Option<Rc<crate::el::virtual_rows::RowSource>>,
         inert: bool,
         group: Option<&str>,
+        page: (bool, bool),
     ) {
         let state = playground_host::handler_states_ref(self.state, self.playground);
         let v = self.virtuals.get_mut(path).unwrap();
-        let list_group = if el.flags.has(ElFlags::SELECTION_GROUP) { Some(path.to_owned()) } else { group.map(str::to_owned) };
+        let own_page = el.page_say();
+        let list_group = if selectable::page_group(own_page, el.flags.has(ElFlags::SELECTION_GROUP), page) { Some(path.to_owned()) } else { group.map(str::to_owned) };
+        // the rows' page: the list's own say, else the page around it
+        let page = selectable::page_step(own_page, page);
         v.selection.group_path = list_group.clone();
         v.selection.inert = inert;
+        v.selection.page = page;
         v.selection.texts.clear();
         v.selection.copy_providers.clear();
         v.selection.unmounted.clear();
@@ -507,7 +516,7 @@ impl<S: 'static> Measurement<'_, S> {
                 collect_virtual_inputs(&row, path, i, inert, self.virtual_inputs);
                 if pinned.contains(&i) {
                     selectable::virtual_selection::collect_virtual_row_selection(
-                        &row, path, &v.keys[i], i, list_group.as_deref(), inert,
+                        &row, path, &v.keys[i], i, list_group.as_deref(), inert, page,
                         &mut v.selection.texts, &mut v.selection.copy_providers,
                     );
                 }
@@ -516,7 +525,7 @@ impl<S: 'static> Measurement<'_, S> {
                 if Some(i) == focused { continue; }
                 let row = build(i);
                 selectable::virtual_selection::collect_virtual_row_selection(
-                    &row, path, &v.keys[i], i, list_group.as_deref(), inert,
+                    &row, path, &v.keys[i], i, list_group.as_deref(), inert, page,
                     &mut v.selection.texts, &mut v.selection.copy_providers,
                 );
             }
@@ -546,7 +555,7 @@ impl<S: 'static> Measurement<'_, S> {
                     collect_virtual_inputs(&child, path, i, inert, self.virtual_inputs);
                     if pinned.contains(&i) {
                         selectable::virtual_selection::collect_virtual_row_selection(
-                            &child, path, &v.keys[i], i, list_group.as_deref(), inert,
+                            &child, path, &v.keys[i], i, list_group.as_deref(), inert, page,
                             &mut v.selection.texts, &mut v.selection.copy_providers,
                         );
                     }

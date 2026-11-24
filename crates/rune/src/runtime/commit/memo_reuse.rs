@@ -16,6 +16,9 @@ pub(crate) struct InheritedFlatten {
     pub(super) scale_bits: u32,
     /// The window's foreground (`Cx::foreground`), which a memo's uncoloured text took.
     pub(super) foreground: Option<Color>,
+    /// The parent's page (`El::select_texts`): its `in_page` and `page_texts`, which a memo's
+    /// texts and groups took.
+    pub(super) page: (bool, bool),
 }
 
 pub(crate) struct FlattenedMemo {
@@ -241,7 +244,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold) -> bool {
     let crate::el::ElCold {
         focus, looping, trace_name, trace_namespace, role, label, live, above, motion, opacity_motion, lead,
         transition, matched, scroll, scroll_axes, sticky, scroll_edges, growth, virtual_estimate, virtual_rows,
-        virtual_rows_version, glide, input, time_scale, help, help_cut, help_above, material, aspect_fit, a11y,
+        virtual_rows_version, glide, input, time_scale, help, help_cut, help_above, material, aspect_fit, a11y, select_texts,
         #[cfg(debug_assertions)]
         scroll_source: _,
         #[cfg(debug_assertions)]
@@ -269,6 +272,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold) -> bool {
         && a.virtual_estimate == *virtual_estimate
         && opt_rc_eq(&a.virtual_rows, virtual_rows)
         && a.virtual_rows_version == *virtual_rows_version
+        && a.select_texts == *select_texts
         && a.glide == *glide
         && a.input.is_none()
         && input.is_none()
@@ -487,6 +491,7 @@ pub(super) fn inherited_for(
             trace_namespace,
             scale_bits: scale.to_bits(),
             foreground,
+            page: parent.map_or((false, false), |p| (nodes[p].in_page, nodes[p].page_texts)),
         },
         hover_within,
     )

@@ -51,13 +51,13 @@ impl<S: 'static> Runtime<S> {
             }
             collect_virtual_row_selection(
                 &row, list_path, key, r,
-                v.selection.group_path.as_deref(), v.selection.inert,
+                v.selection.group_path.as_deref(), v.selection.inert, v.selection.page,
                 texts, providers,
             );
         } else if let Some(row) = v.selection.unmounted.get(&r) {
             collect_virtual_row_selection(
                 row, list_path, key, r,
-                v.selection.group_path.as_deref(), v.selection.inert,
+                v.selection.group_path.as_deref(), v.selection.inert, v.selection.page,
                 texts, providers,
             );
         }

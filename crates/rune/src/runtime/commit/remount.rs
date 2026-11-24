@@ -30,6 +30,8 @@ struct ListPlan {
     rows: Rc<crate::el::virtual_rows::RowSource>,
     list_group: Option<String>,
     inert: bool,
+    /// The rows' page (`El::select_texts`).
+    page: (bool, bool),
     quiet: Vec<bool>,
     built_rows: Vec<(usize, El)>,
 }
@@ -212,6 +214,7 @@ impl<S: 'static> Measurement<'_, S> {
 
             let list_group = v.selection.group_path.clone();
             let inert = v.selection.inert;
+            let page = v.selection.page;
             v.selection.texts.clear();
             v.selection.copy_providers.clear();
             v.selection.unmounted.clear();
@@ -244,6 +247,7 @@ impl<S: 'static> Measurement<'_, S> {
                 rows,
                 list_group,
                 inert,
+                page,
                 quiet: Vec::new(),
                 built_rows: Vec::new(),
             });
@@ -288,6 +292,7 @@ impl<S: 'static> Measurement<'_, S> {
                         i,
                         plan.list_group.as_deref(),
                         plan.inert,
+                        plan.page,
                         &mut v.selection.texts,
                         &mut v.selection.copy_providers,
                     );
@@ -305,6 +310,7 @@ impl<S: 'static> Measurement<'_, S> {
                     i,
                     plan.list_group.as_deref(),
                     plan.inert,
+                    plan.page,
                     &mut v.selection.texts,
                     &mut v.selection.copy_providers,
                 );

@@ -406,11 +406,14 @@ impl<S: 'static> Runtime<S> {
         if self.is_selectable(i) && !self.text_sel.dragging && self.link_at(i, x, y).is_some() {
             return crate::el::Cursor::Pointer;
         }
+        // a page's text (`El::select_texts`) has no cursor of its own: the I-beam where nothing
+        // around it sets one, a row's pointer where its presses go to the row
+        let text = self.is_selectable(i);
         loop {
             if let Some(c) = self.nodes[i].handlers.cursor {
                 return c;
             }
-            let Some(parent) = self.nodes[i].parent else { return crate::el::Cursor::Default };
+            let Some(parent) = self.nodes[i].parent else { return if text { crate::el::Cursor::Text } else { crate::el::Cursor::Default } };
             i = parent;
         }
     }

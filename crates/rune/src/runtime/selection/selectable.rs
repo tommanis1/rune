@@ -93,6 +93,22 @@ pub(super) struct Held {
 }
 
 /// The char boundary at or before byte `i` of `text`.
+/// A page (`El::select_texts`) one element further in: an element saying OWN under PARENT's
+/// `(in a page, its texts select by it)`. Its own say first, else its parent's.
+pub(crate) fn page_step(own: Option<bool>, parent: (bool, bool)) -> (bool, bool) {
+    match own {
+        Some(true) => (true, true),
+        Some(false) => (parent.0, false),
+        None => parent,
+    }
+}
+
+/// Whether an element saying OWN, a `selection_group` or not (GROUP), under PARENT's page, is a
+/// selection group: a page is one, and it takes in the groups and pages inside it.
+pub(crate) fn page_group(own: Option<bool>, group: bool, parent: (bool, bool)) -> bool {
+    (own == Some(true) || group) && !parent.0
+}
+
 pub(super) fn floor_boundary(text: &str, i: usize) -> usize {
     text.floor_char_boundary(i)
 }

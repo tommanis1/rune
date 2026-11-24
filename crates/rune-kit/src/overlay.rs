@@ -125,6 +125,8 @@ pub(crate) fn menu_anchor(k: &Kit, content: El, anchor: &str, placement: Placeme
         .instant_changes()
         .motion_intent(rune::MotionIntent::CUT)
         .token_motion(k.motion.overlay)
+        // a menu's items are controls, not text a page selects (`El::select_texts`)
+        .select_texts(false)
 }
 
 /// A transparent full-window press target under an open overlay: pressing outside closes it.

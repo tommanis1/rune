@@ -485,6 +485,11 @@ impl<'a, S: 'static> TabStrip<'a, S> {
 
     /// The strip. A torn-out tab stays inside the strip's clip; [`Self::build_layered`] lifts it out.
     pub fn build(self, k: &Kit) -> El {
+        // a control's words aren't text a page selects (`El::select_texts`)
+        self.control(k).select_texts(false)
+    }
+
+    fn control(self, k: &Kit) -> El {
         self.assemble(k, None)
     }
 

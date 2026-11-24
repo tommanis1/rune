@@ -136,8 +136,13 @@ pub(crate) struct Node {
     /// `P_GROUP_REST` fades a dropped `El::group_opacity` to full: paint reads it until it lands.
     pub(super) group_fade: bool,
     pub(super) virtual_mount: bool,
-    /// `El::selection_group`.
+    /// `El::selection_group`, or a page (`El::select_texts(true)`) that is in no page; inside a
+    /// page, a group is the page's.
     pub(super) selection_group: bool,
+    /// Inside a page (`El::select_texts(true)`), itself or an element around it.
+    pub(super) in_page: bool,
+    /// Its texts, and those under it, select by the page they're in (`El::select_texts`).
+    pub(super) page_texts: bool,
     pub(super) window_drag: crate::el::WindowDrag,
     pub(super) ime_cursor: bool,
     /// Placeholder left in `self.nodes` after `try_reuse_memo` moves a node into the new pass.
@@ -204,6 +209,8 @@ impl Node {
             group_fade: old.group_fade,
             virtual_mount: false,
             selection_group: false,
+            in_page: false,
+            page_texts: false,
             window_drag: crate::el::WindowDrag::None,
             ime_cursor: false,
             moved_stub: true,
