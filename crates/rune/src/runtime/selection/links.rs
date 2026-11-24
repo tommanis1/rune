@@ -419,6 +419,14 @@ impl<S: 'static> Runtime<S> {
     }
 
     pub(super) fn highlight_boxes_in(&self, nodes: &[Node], i: usize, rect: [f32; 4], z: f32) -> Vec<(usize, [f32; 4])> {
+        self.highlight_boxes_where(nodes, i, rect, z, |_| true)
+    }
+
+    /// [`Self::highlight_boxes_in`] of the highlights `keep` takes (by index) alone. A layout read of one highlight
+    /// lays out its own boxes only: laying out every highlight of its text made reading each of a text's N highlights
+    /// cost N² line boxes per pass (yaaihh's message box, each marked word read for its hover region: 65 words marked,
+    /// 130 ms a frame).
+    pub(super) fn highlight_boxes_where(&self, nodes: &[Node], i: usize, rect: [f32; 4], z: f32, keep: impl Fn(usize) -> bool) -> Vec<(usize, [f32; 4])> {
         let n = &nodes[i];
         let (Some(spec), Some(layout)) = (&n.text, &n.text_layout) else { return Vec::new() };
         if spec.highlights.is_empty() { return Vec::new(); }
@@ -427,7 +435,7 @@ impl<S: 'static> Runtime<S> {
         let px = s / z.max(1e-4);
         let len = layout_len(n, spec);
         let mut out = Vec::new();
-        for (k, h) in spec.highlights.iter().enumerate() {
+        for (k, h) in spec.highlights.iter().enumerate().filter(|(k, _)| keep(*k)) {
             let (a, b) = drawn(n, h.start, h.end);
             for (bb, _) in boxes(layout, len, a, b, false) {
                 out.push((k, [ox + bb.x0 as f32 / px, oy + bb.y0 as f32 / px, ox + bb.x1 as f32 / px, oy + bb.y1 as f32 / px]));
@@ -456,7 +464,7 @@ impl<S: 'static> Runtime<S> {
                 crate::flight::selects_under(key, &n.path, hkey)
             })).collect();
             if matches.iter().any(|m| *m) {
-                for (k, r) in self.highlight_boxes_in(nodes, i, n.target, 1.0) {
+                for (k, r) in self.highlight_boxes_where(nodes, i, n.target, 1.0, |k| matches[k]) {
                     if matches[k] {
                         first_node.get_or_insert(i);
                         union = Some(union.map_or(r, |u| [u[0].min(r[0]), u[1].min(r[1]), u[2].max(r[2]), u[3].max(r[3])]));
