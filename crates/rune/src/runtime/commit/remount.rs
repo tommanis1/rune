@@ -441,6 +441,7 @@ impl<S: 'static> Measurement<'_, S> {
                             path_ids: &mut *self.path_ids,
                             next_id: &mut *self.next_id,
                             foreground: self.defaults.foreground,
+                            selection: self.defaults.selection,
                         };
                         let (kid_slot, kid_dirty) = flatten_with_buf(
                             row_el,

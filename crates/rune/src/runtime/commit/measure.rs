@@ -452,6 +452,7 @@ impl<S: 'static> Measurement<'_, S> {
                 path_ids: &mut *self.path_ids,
                 next_id: &mut *self.next_id,
                 foreground: self.defaults.foreground,
+                selection: self.defaults.selection,
             };
             let (root_id, _) = flatten_with_buf(root, None, &mut path_buf, 0, motion::DEFAULT, RowLayout::Free, true, &mut taffy, &mut nodes, scale, &mut memo_ctx);
             let (pending, reused, taken_paths) = (memo_ctx.pending, memo_ctx.reused, memo_ctx.taken_paths);

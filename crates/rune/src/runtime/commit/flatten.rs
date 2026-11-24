@@ -184,6 +184,18 @@ fn page_of(own: Option<bool>, parent: Option<usize>, nodes: &[Node]) -> (bool, b
     crate::runtime::selectable::page_step(own, parent.map_or((false, false), |p| (nodes[p].in_page, nodes[p].page_texts)))
 }
 
+/// Selectable text or a text field without its own selection highlight takes the window's
+/// (`Cx::selection_color`), before the foreground's (`take_foreground`) can give a field one.
+fn take_selection(text: &mut Option<crate::cold::SharedBox<TextSpec>>, input: Option<&mut InputSpec>, selection: Option<Color>) {
+    let Some(c) = selection else { return };
+    if let Some(t) = text && t.selectable && t.selection == crate::el::DEFAULT_SELECTION {
+        t.selection = c;
+    }
+    if let Some(i) = input && i.selection == crate::el::DEFAULT_SELECTION {
+        i.selection = c;
+    }
+}
+
 /// A page's text selectable, as `El::selectable(true)` makes one, but with no I-beam of its own:
 /// the pointer shows one over it where no element around it sets a cursor (`Runtime::cursor`).
 /// Never a text field's, nor secure text.
@@ -388,7 +400,7 @@ fn flatten_owned(
     }
     let record_built = parent_sx.is_none().then(|| {
         let built = el.memo_built().filter(|b| b.reusable && memo_reuse::same_root_el(&el, b))?;
-        let (inherited, hover_within) = memo_reuse::inherited_for(parent, nodes, motion, in_row, scale, memo_ctx.foreground);
+        let (inherited, hover_within) = memo_reuse::inherited_for(parent, nodes, motion, in_row, scale, memo_ctx.foreground, memo_ctx.selection);
         Some((built.id, inherited, hover_within))
     }).flatten();
     let prev_len = path_buf.len();
@@ -424,6 +436,7 @@ fn flatten_owned(
     let (measure, secure_measure) = prepare_text(&mut text, input.as_deref(), scale, flow);
     let (in_page, page_texts) = page_of(own_page, parent, nodes);
     page_text(&mut text, input.as_deref(), page_texts);
+    take_selection(&mut text, input.as_deref_mut(), memo_ctx.selection);
     take_foreground(&mut text, input.as_deref_mut(), &mut vis, memo_ctx.foreground);
     if vis.border_layout { lay_out_border(&mut style, &vis, scale); }
     if dir_effect == crate::el::DirEffect::Mirror {
@@ -595,7 +608,7 @@ fn flatten_ref(
     }
     let record_built = parent_sx.is_none().then(|| {
         let built = el.memo_built().filter(|b| b.reusable && memo_reuse::same_root_el(el, b))?;
-        let (inherited, hover_within) = memo_reuse::inherited_for(parent, nodes, motion, in_row, scale, memo_ctx.foreground);
+        let (inherited, hover_within) = memo_reuse::inherited_for(parent, nodes, motion, in_row, scale, memo_ctx.foreground, memo_ctx.selection);
         Some((built.id, inherited, hover_within))
     }).flatten();
     let prev_len = path_buf.len();
@@ -631,6 +644,7 @@ fn flatten_ref(
     page_text(&mut text, input.as_deref(), page_texts);
     let inert = flags.has(ElFlags::INERT) || parent.is_some_and(|p| nodes[p].inert);
     let mut vis = el.vis.clone();
+    take_selection(&mut text, input.as_deref_mut(), memo_ctx.selection);
     take_foreground(&mut text, input.as_deref_mut(), &mut vis, memo_ctx.foreground);
     if vis.border_layout { lay_out_border(style.to_mut(), &vis, scale); }
     if dir_effect == crate::el::DirEffect::Mirror { crate::el::mirror_visual(&mut vis); }

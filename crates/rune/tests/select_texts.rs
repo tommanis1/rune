@@ -6,7 +6,7 @@
 //! band that moves the window (`window_drag`) keeps its words for the move.
 mod support;
 
-use rune::{Cursor, Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, TitlebarAction, col, row, text};
+use rune::{Color, Cursor, Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, TitlebarAction, col, row, text};
 use support::{click, command, drag, find, glyphs, glyphs_at, wait};
 
 #[derive(Default)]
@@ -159,4 +159,33 @@ fn a_band_that_moves_the_window_keeps_its_words_for_the_move() {
     assert_eq!(rt.selected_text().as_deref(), Some("a page line"));
     assert!(!title.is_empty());
     assert_eq!(find(&rt, "title").selected, None, "the title isn't the page's text");
+}
+
+fn window_colour() -> Color { rune::color::hex("#3080ff").unwrap().alpha(0.3) }
+fn own_colour() -> Color { rune::color::hex("#ff8000").unwrap().alpha(0.4) }
+
+fn coloured_view(_: &S, cx: &mut Cx<S>) -> El {
+    cx.selection_color(window_colour());
+    let style = TextStyle::new(14.0, 400.0).lh(20.0);
+    col().w_full().h_full().padding(10.0).gap(12.0).select_texts(true)
+        .child(text("a page's words").key("page").font(style).w_full())
+        .child(text("a text that says selectable").key("said").font(style).w_full().selectable(true))
+        .child(text("a text with its own colour").key("own").font(style).w_full().selectable(true).selection_color(own_colour()))
+}
+
+/// `Cx::selection_color`: one selection across a page draws in the window's colour, a page's
+/// text and one saying selectable alike, but a text that sets its own keeps it.
+#[test]
+fn a_selection_draws_in_the_windows_colour_unless_a_text_sets_its_own() {
+    let mut rt = Runtime::new(S::default(), coloured_view, (400.0, 300.0), Env::new(true, 2.0));
+    rt.frame(0.0);
+    let (a, c) = (glyphs(&rt, "page"), glyphs(&rt, "own"));
+    drag(&mut rt, before(a[0]), (c[c.len() - 1].0 + 3.0, c[0].1));
+    assert_eq!(rt.selected_text().as_deref(), Some("a page's words\na text that says selectable\na text with its own colour"));
+    let (window, own) = (support::filled(&rt, window_colour()), support::filled(&rt, own_colour()));
+    let at = |key: &str| { let e = find(&rt, key); e.rect[1] + e.rect[3] / 2.0 };
+    let on = |boxes: &[[f32; 4]], y: f32| boxes.iter().any(|b| b[1] / 2.0 <= y && y <= (b[1] + b[3]) / 2.0);
+    assert!(on(&window, at("page")) && on(&window, at("said")), "the window's colour under the first two: {window:?}");
+    assert!(on(&own, at("own")) && !on(&window, at("own")), "its own under the third: {own:?}, {window:?}");
+    assert!(support::filled(&rt, Color::WHITE.alpha(0.2)).is_empty(), "no default highlight left");
 }

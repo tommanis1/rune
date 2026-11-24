@@ -16,6 +16,9 @@ pub(crate) struct InheritedFlatten {
     pub(super) scale_bits: u32,
     /// The window's foreground (`Cx::foreground`), which a memo's uncoloured text took.
     pub(super) foreground: Option<Color>,
+    /// The window's selection highlight (`Cx::selection_color`), which a memo's selectable text
+    /// without its own took.
+    pub(super) selection: Option<Color>,
     /// The parent's page (`El::select_texts`): its `in_page` and `page_texts`, which a memo's
     /// texts and groups took.
     pub(super) page: (bool, bool),
@@ -170,6 +173,9 @@ pub(super) struct MemoFlattenCtx<'a> {
     pub(super) next_id: &'a mut u64,
     /// What text, icons and text fields without their own colour draw in (`Cx::foreground`).
     pub(super) foreground: Option<Color>,
+    /// What selectable text and text fields without their own highlight draw it in
+    /// (`Cx::selection_color`).
+    pub(super) selection: Option<Color>,
 }
 
 fn opt_rc_eq<T: ?Sized>(a: &Option<Rc<T>>, b: &Option<Rc<T>>) -> bool {
@@ -474,6 +480,7 @@ pub(super) fn inherited_for(
     in_row: RowLayout,
     scale: f32,
     foreground: Option<Color>,
+    selection: Option<Color>,
 ) -> (InheritedFlatten, Option<Rc<(Anim, Anim)>>) {
     let parent_is_stack = parent.is_some_and(|p| nodes[p].growth.is_some());
     let instant_changes = parent.is_some_and(|p| nodes[p].instant_changes);
@@ -491,6 +498,7 @@ pub(super) fn inherited_for(
             trace_namespace,
             scale_bits: scale.to_bits(),
             foreground,
+            selection,
             page: parent.map_or((false, false), |p| (nodes[p].in_page, nodes[p].page_texts)),
         },
         hover_within,
@@ -538,7 +546,7 @@ pub(super) fn try_reuse_memo(
     if old_slice[0].is_moved_stub() || old_slice[0].path.is_empty() || old_slice[0].id != flat.root_id || old_slice[flat.len - 1].id != flat.last_id {
         return None;
     }
-    let (inherited, hover_within) = inherited_for(parent, nodes, motion, in_row, scale, ctx.foreground);
+    let (inherited, hover_within) = inherited_for(parent, nodes, motion, in_row, scale, ctx.foreground, ctx.selection);
     // By value: a view that sets `hover_motion_within` above the memo builds a new pair each time.
     if flat.inherited != inherited || flat.hover_within.as_deref() != hover_within.as_deref() {
         return None;
