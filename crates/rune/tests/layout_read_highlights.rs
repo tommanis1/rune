@@ -152,9 +152,10 @@ fn each_of_a_texts_many_highlights_reads_its_own_rect() {
 }
 
 /// What reading a text's highlights costs grows with how many are read, not with their square: a frame with each of
-/// 120 highlights of a text read takes at most four times one with 12 of them read (the least of five frames each). A
-/// read that laid out every highlight of its text made the frame cost the highlights squared (yaaihh's message box:
-/// 65 marked words, each read for its hover region, 130 ms a frame).
+/// 120 highlights of a text read takes at most 30 times one with 12 of them read (the least of five frames each; ten
+/// times the reads: 8.3 times on the tower). A read that laid out every highlight of its text made the frame cost the
+/// highlights squared, 93 times there (yaaihh's message box: 65 marked words, each read for its hover region, 130 ms
+/// a frame).
 #[test]
 fn reading_a_texts_many_highlights_costs_each_once() {
     let long = [WORDS; 3].join(" ");
@@ -169,5 +170,5 @@ fn reading_a_texts_many_highlights_costs_each_once() {
     let few = least(&mut rt, 12);
     let many = least(&mut rt, 120);
     println!("a frame with 12 highlights read {few:.2} ms, with 120 {many:.2} ms ({:.1} times)", many / few);
-    assert!(many <= 4.0 * few, "120 highlights read: {many:.2} ms a frame, {:.1} times the {few:.2} ms of 12", many / few);
+    assert!(many <= 30.0 * few, "120 highlights read: {many:.2} ms a frame, {:.1} times the {few:.2} ms of 12", many / few);
 }
