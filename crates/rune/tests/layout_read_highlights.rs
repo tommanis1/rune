@@ -1,6 +1,7 @@
 //! Layout reads of text highlights and keyed elements stay right while a list scrolls (frames
 //! that reuse what a lookup found before) and after a commit moves what a key names.
 use std::cell::RefCell;
+use std::time::Instant;
 
 use rune::{Color, Cx, El, Env, Runtime, ScrollSpec, TextHighlight, TextStyle, col, text};
 
@@ -98,6 +99,7 @@ fn many_reads_follow_scrolls_and_commits() {
 /// marked word's highlight): each read is its own highlight's rect, as the tree has it, when one read lays out only
 /// the highlight it names; and a commit that adds highlights moves none of the others' reads.
 struct Many {
+    text: String,
     marks: usize,
     seen: RefCell<Vec<Option<[f32; 4]>>>,
 }
@@ -106,11 +108,11 @@ const WORDS: &str = "one two three four five six seven eight nine ten eleven twe
 seventeen eighteen nineteen twenty one two three four five six seven eight nine ten eleven twelve thirteen fourteen \
 fifteen sixteen seventeen eighteen nineteen twenty";
 
-/// The byte ranges of WORDS' first N words.
-fn words(n: usize) -> Vec<std::ops::Range<usize>> {
+/// The byte ranges of TEXT's first N words.
+fn words(text: &str, n: usize) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut at = 0;
-    for w in WORDS.split(' ') {
+    for w in text.split(' ') {
         if out.len() == n { break; }
         out.push(at..at + w.len());
         at += w.len() + 1;
@@ -120,8 +122,8 @@ fn words(n: usize) -> Vec<std::ops::Range<usize>> {
 
 fn many_view(s: &Many, cx: &mut Cx<Many>) -> El {
     *s.seen.borrow_mut() = (0..s.marks).map(|i| cx.window_layout(&format!("w{i}"))).collect();
-    let body = words(s.marks).into_iter().enumerate().fold(
-        text(WORDS).font(TextStyle::new(14.0, 400.0).lh(20.0)).wrap(),
+    let body = words(&s.text, s.marks).into_iter().enumerate().fold(
+        text(s.text.clone()).font(TextStyle::new(14.0, 400.0).lh(20.0)).wrap(),
         |t, (i, r)| t.text_highlight(TextHighlight::new(r, Color::TRANSPARENT).key(format!("w{i}"))),
     );
     col().w(260.0).padding(8.0).child(body)
@@ -140,11 +142,32 @@ fn many_check(rt: &Runtime<Many>, when: &str) {
 
 #[test]
 fn each_of_a_texts_many_highlights_reads_its_own_rect() {
-    let mut rt = Runtime::new(Many { marks: 12, seen: RefCell::new(Vec::new()) }, many_view, (300.0, 400.0), Env::new(true, 1.0));
+    let mut rt = Runtime::new(Many { text: WORDS.to_string(), marks: 12, seen: RefCell::new(Vec::new()) }, many_view, (300.0, 400.0), Env::new(true, 1.0));
     rt.frame(0.0);
     for _ in 0..600 { if !rt.frame(1.0 / 60.0) { break; } }
     many_check(&rt, "12 highlights");
     rt.update(|s, _| s.marks = 40);
     for _ in 0..600 { if !rt.frame(1.0 / 60.0) { break; } }
     many_check(&rt, "40 highlights");
+}
+
+/// What reading a text's highlights costs grows with how many are read, not with their square: a frame with each of
+/// 120 highlights of a text read takes at most four times one with 12 of them read (the least of five frames each). A
+/// read that laid out every highlight of its text made the frame cost the highlights squared (yaaihh's message box:
+/// 65 marked words, each read for its hover region, 130 ms a frame).
+#[test]
+fn reading_a_texts_many_highlights_costs_each_once() {
+    let long = [WORDS; 3].join(" ");
+    let mut rt = Runtime::new(Many { text: long, marks: 12, seen: RefCell::new(Vec::new()) }, many_view, (300.0, 1200.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let least = |rt: &mut Runtime<Many>, marks: usize| -> f64 {
+        rt.update(|s, _| s.marks = marks);
+        for _ in 0..600 { if !rt.frame(1.0 / 60.0) { break; } }
+        many_check(rt, &format!("{marks} highlights"));
+        (0..5).map(|_| { let t = Instant::now(); rt.invalidate(); rt.frame(1.0 / 60.0); t.elapsed().as_secs_f64() * 1e3 }).fold(f64::MAX, f64::min)
+    };
+    let few = least(&mut rt, 12);
+    let many = least(&mut rt, 120);
+    println!("a frame with 12 highlights read {few:.2} ms, with 120 {many:.2} ms ({:.1} times)", many / few);
+    assert!(many <= 4.0 * few, "120 highlights read: {many:.2} ms a frame, {:.1} times the {few:.2} ms of 12", many / few);
 }
