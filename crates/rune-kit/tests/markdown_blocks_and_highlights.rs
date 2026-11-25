@@ -668,9 +668,12 @@ fn review_marks_do_not_wrap_large_offsets_or_intercept_links() {
 fn review_autolinks_skip_images_emails_and_unsafe_schemes() {
     let src = "HTTP://example.org/a, ![https://image.example/alt](image.png) [https://label.example](https://dest.example) <https://angle.example> `https://code.example` foo@bar.com javascript:alert(1) data:text/plain,test";
     let blocks = parse(src);
-    let Block::Para(p) = &blocks[0] else { panic!("{blocks:?}") };
-    assert_eq!(p.links.iter().map(|(_, _, u)| u.as_str()).collect::<Vec<_>>(),
-        ["HTTP://example.org/a", "https://dest.example", "https://angle.example"]);
+    // The image is lifted into a block of its own, with the paragraph's words on each side of it
+    // a paragraph each (parser.rs `lift_image`), so the links are those of every paragraph.
+    assert!(matches!(blocks[1], Block::Image { .. }), "{blocks:?}");
+    let links: Vec<&str> = blocks.iter().filter_map(|b| if let Block::Para(p) = b { Some(p) } else { None })
+        .flat_map(|p| p.links.iter().map(|(_, _, u)| u.as_str())).collect();
+    assert_eq!(links, ["HTTP://example.org/a", "https://dest.example", "https://angle.example"]);
 }
 
 #[test]

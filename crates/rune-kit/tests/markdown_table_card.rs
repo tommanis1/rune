@@ -57,6 +57,19 @@ fn text(rt: &Runtime<Doc>, t: &str) -> ElementInfo {
     rt.elements().into_iter().find(|e| e.text.as_deref() == Some(t)).unwrap_or_else(|| panic!("no {t}"))
 }
 
+/// The row rules drawn, in device pixels: rects with a border on the bottom side alone (a
+/// rect instance's `uv` holds its border's width per side) in the card's `border_muted`.
+fn rules(rt: &Runtime<Doc>, k: &Kit) -> Vec<[f32; 4]> {
+    let muted = k.c.border_muted.premul(1.0);
+    rt.instances.iter().filter(|i| i.params[0] > 0.0 && i.uv == [0.0, 0.0, 1.0, 0.0] && i.border == muted).map(|i| i.rect).collect()
+}
+
+/// A rect in points as it is drawn at the tests' scale of 2: its edges on whole device pixels.
+fn drawn(r: [f32; 4]) -> [f32; 4] {
+    let [x0, y0, x1, y1] = [r[0], r[1], r[0] + r[2], r[1] + r[3]].map(|v| (v * 2.0).round());
+    [x0, y0, x1 - x0, y1 - y0]
+}
+
 /// Cell `c{j}` of the row keyed `row`.
 fn cell(rt: &Runtime<Doc>, row: &str, j: usize) -> ElementInfo {
     let all = rt.elements();
@@ -85,16 +98,16 @@ fn the_body_rows_sit_on_a_raised_card_inset_in_the_frame() {
     assert_eq!(tbc.rect, tb.rect);
     let raised: Vec<_> = k.shadow_layers(&k.elevation.raised).collect();
     assert_eq!(rt.presented_pose("tb").unwrap().shadows(), &raised[..], "the card is raised");
-    // Rules between body rows only: none under the header, none after the last row.
-    assert!(!has(&rt, "s0") && !has(&rt, "s-end") && !has(&rt, "s3"));
-    for (i, key) in ["s1", "s2"].into_iter().enumerate() {
-        let rule = by_key(&rt, key);
-        assert_eq!(parent(&rt, key).path, tbc.path);
-        assert_eq!((rule.fill, rule.rect[3]), (k.c.border_muted, 0.5));
-        let above = by_key(&rt, &format!("r{i}")).rect;
-        assert_eq!(rule.rect[1], above[1] + above[3], "{key} sits under r{i}");
-    }
-    let last = by_key(&rt, "r2").rect;
+    // Rules between body rows only: none under the header, none after the last row. Each is
+    // its row's bottom border, a device pixel of the row's own height (upstream 8c0f989f, the
+    // card's `tbody tr:not(:last-child) td { border-bottom }`), so no rule element is laid out.
+    assert!(!has(&rt, "s0") && !has(&rt, "s1") && !has(&rt, "s2") && !has(&rt, "s-end"));
+    let rows: Vec<_> = ["r0", "r1", "r2"].into_iter().map(|key| by_key(&rt, key)).collect();
+    assert!(rows.iter().all(|r| r.parent.map(|p| rt.elements()[p].path.clone()) == Some(tbc.path.clone())));
+    assert_eq!(rules(&rt, &k), [drawn(rows[0].rect), drawn(rows[1].rect)], "r0 and r1 have a rule under them, r2 none");
+    assert_eq!((rows[0].rect[3] - rows[2].rect[3], rows[1].rect[3] - rows[2].rect[3]), (0.5, 0.5));
+    assert_eq!(rows[1].rect[1], rows[0].rect[1] + rows[0].rect[3], "r1 starts under r0's rule");
+    let last = rows[2].rect;
     assert_eq!(last[1] + last[3], tb.rect[1] + tb.rect[3], "the last row ends the card");
 }
 
@@ -106,7 +119,8 @@ fn the_card_preset_sets_its_cells_header_and_padding() {
     assert_eq!(west.text_color, Some(k.c.text_faint), "a faint header");
     assert_eq!(north.text_color, Some(k.c.text_base));
     assert_eq!(by_key(&rt, "th").rect[3], 16.0 + 2.0 * 8.0, "the header's 16-point line padded 8");
-    assert_eq!(by_key(&rt, "r0").rect[3], 16.0 + 2.0 * 10.0, "body rows padded 10");
+    assert_eq!(by_key(&rt, "r2").rect[3], 16.0 + 2.0 * 10.0, "body rows padded 10");
+    assert_eq!(by_key(&rt, "r0").rect[3], 16.0 + 2.0 * 10.0 + 0.5, "and the rule under each row but the last, a device pixel");
     assert_eq!(west.rect[0] - cell(&rt, "th", 1).rect[0], 12.0);
     assert_eq!(north.rect[0] - cell(&rt, "r0", 0).rect[0], 12.0);
     assert_eq!(text(&rt, "Lettuce ×2").rect[0], west.rect[0], "header and body columns line up");
@@ -218,8 +232,10 @@ fn a_header_alone_draws_no_card() {
 fn a_streaming_last_row_gets_a_rule_above_and_none_below() {
     let src = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | a row still arri";
     let rt = run_with(Doc { src: src.into(), style: card, width: 600.0, streaming: true, scroll_wide: false });
-    assert!(has(&rt, "r1") && has(&rt, "s1") && !has(&rt, "s2") && !has(&rt, "s0"));
-    let (r1, tb) = (by_key(&rt, "r1").rect, by_key(&rt, "tb").rect);
+    let k = Kit::neutral(true);
+    assert!(has(&rt, "r1") && !has(&rt, "r2") && !has(&rt, "s0") && !has(&rt, "s1"));
+    let (r0, r1, tb) = (by_key(&rt, "r0").rect, by_key(&rt, "r1").rect, by_key(&rt, "tb").rect);
+    assert_eq!(rules(&rt, &k), [drawn(r0)], "the rule above the row still arriving is r0's bottom border; none under it");
     assert_eq!(r1[1] + r1[3], tb[1] + tb[3]);
 }
 
