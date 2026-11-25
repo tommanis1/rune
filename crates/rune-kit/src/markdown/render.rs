@@ -456,9 +456,13 @@ impl Renderer {
             let line_map = self.source_pairs(map).map(|m| {
                 m.into_iter().filter_map(|(src, out)| {
                     let (a, b) = (out.start.max(line_start), out.end.min(line_end));
-                    // a piece wider than the line (an entity, say) keeps its whole source
-                    let src = if src.len() == out.len() { src.start + (a - out.start)..src.start + (b - out.start) } else { src };
-                    (a < b).then(|| (src, a - line_start..b - line_start))
+                    // only a piece on this line: one on a later line has b before out.start, and b - out.start
+                    // would pass below zero (the CRLF block's second line, markdown_copy_source)
+                    (a < b).then(|| {
+                        // a piece wider than the line (an entity, say) keeps its whole source
+                        let src = if src.len() == out.len() { src.start + (a - out.start)..src.start + (b - out.start) } else { src };
+                        (src, a - line_start..b - line_start)
+                    })
                 }).collect::<Vec<_>>()
             });
             line_start = line_end + 1;
