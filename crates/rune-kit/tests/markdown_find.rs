@@ -55,7 +55,7 @@ fn matches_across_bold_italic_code_strike_and_links() {
 }
 
 #[test]
-fn link_and_image_urls_are_not_matched_while_visible_text_autolinks_and_alt_text_are() {
+fn link_and_image_urls_and_alt_text_are_not_matched_while_visible_text_and_autolinks_are() {
     let src = concat!(
         "Read [the guide](https://example.org/secret-url) or [ref text][secret-ref].\n\n",
         "Bare https://example.org/bare-link and <https://example.org/angle-link> work.\n\n",
@@ -84,8 +84,13 @@ fn link_and_image_urls_are_not_matched_while_visible_text_autolinks_and_alt_text
         ]]
     );
 
-    let img = find(src, "Look at diagram alt text and .", Case::Sensitive);
-    assert_eq!(slice_all(src, &img), vec![vec!["Look at ", "diagram alt text", " and ", "."]]);
+    // An image in a paragraph is a block of its own, drawn as its picture, with the words on
+    // each side of it a paragraph each (parser.rs `lift_image`); its alt text shows only when the
+    // picture fails, as a browser's does. So find takes those words and not the alt text, as a
+    // browser's find doesn't, and no match crosses the image.
+    assert_eq!(slice_all(src, &find(src, "Look at", Case::Sensitive)), vec![vec!["Look at"]]);
+    assert!(find(src, "diagram alt text", Case::Sensitive).is_empty());
+    assert!(find(src, "Look at diagram alt text and .", Case::Sensitive).is_empty());
 }
 
 #[test]

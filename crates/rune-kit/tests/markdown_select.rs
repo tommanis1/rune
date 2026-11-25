@@ -44,8 +44,19 @@ fn glyphs(rt: &Runtime<S>, path_end: &str) -> Vec<(f32, f32)> {
         .map(|i| ((i.rect[0] + i.rect[2] / 2.0) / 2.0, (i.rect[1] + i.rect[3] / 2.0) / 2.0))
         .filter(|&(x, y)| x >= e.rect[0] && x <= e.rect[0] + e.rect[2] && y >= e.rect[1] && y <= e.rect[1] + e.rect[3])
         .collect();
-    out.sort_by(|a, b| ((a.1 / 10.0).round(), a.0).partial_cmp(&((b.1 / 10.0).round(), b.0)).unwrap());
-    out
+    // Line by line, each left to right. One line's glyph centres differ by a few points (an "i"
+    // sits higher than an "S"), so a new line starts only past half a line's height: rows cut at
+    // every 10 points split "Second message streams in" at 265 and put its "i" first.
+    out.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut lines: Vec<Vec<(f32, f32)>> = Vec::new();
+    for g in out {
+        if lines.last().is_some_and(|line| g.1 - line[0].1 < 8.0) {
+            lines.last_mut().unwrap().push(g);
+        } else {
+            lines.push(vec![g]);
+        }
+    }
+    lines.into_iter().flat_map(|mut line| { line.sort_by(|a, b| a.0.total_cmp(&b.0)); line }).collect()
 }
 
 fn tick(rt: &mut Runtime<S>) { rt.frame(1.0 / 60.0); }

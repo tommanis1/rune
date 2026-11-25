@@ -115,11 +115,13 @@ fn links_hit_by_their_glyphs_press_and_take_keyboard_focus() {
     assert_eq!(rt.state.opened, ["user:kit", "long"]);
 
     // Keyboard: each link is a Tab stop after the composer; Enter and Space press it;
-    // Shift+Tab walks back. (The click on plain text blurred the composer.)
+    // Shift+Tab walks back. With nothing focused, Tab goes on from the plain text pressed last,
+    // as a browser's does from a click (upstream 22aa8cde; focus_machine.rs `tab_start`): a
+    // click on "Hi", before @kit, leaves nothing focused, and Tab goes on to @kit.
+    click(&mut rt, (message.rect[0] + 3.0, y));
+    assert!(!rt.state.draft.focused);
     key(&mut rt, Key::Tab, false);
-    assert!(rt.state.draft.focused);
-    key(&mut rt, Key::Tab, false);
-    assert_eq!(focused_link(&rt).as_deref(), Some("user:kit"));
+    assert_eq!(focused_link(&rt).as_deref(), Some("user:kit"), "on from the plain text pressed last");
     assert!(find(&rt, "user:kit").focus_visible);
     assert!(!rt.state.draft.focused);
     key(&mut rt, Key::Tab, false);
@@ -184,39 +186,41 @@ fn link_boxes_match_drawn_glyphs_beside_emoji_and_in_centred_lines() {
     rt.frame(0.0);
     let s = 2.0;
 
-    // Each link's recoloured glyphs, drawn while hovered, sit inside its hit box, and each
-    // glyph's centre takes the pointer.
-    for (key, glyph_count) in [("user:kit", 4), ("party", 4), ("long", 13)] {
+    // Each link's drawn units, its recoloured glyphs while hovered and any colour emoji image
+    // inside it, sit inside its hit box, and each one's centre takes the pointer. A machine with
+    // no colour emoji font draws 🎉 as a plain glyph, which takes the link's colour, so the test
+    // counts what is drawn, glyph or image, and not which face drew it.
+    for (key, count) in [("user:kit", 4), ("party", 5), ("long", 13)] {
         let link = find(&rt, key);
         // Where a script aims: the centre of the link's first line box. The centre of a wrapped
         // link's union can sit on the edge between its lines, which hits neither.
         let aim = rt.find(key).unwrap();
         assert!(hovers(&mut rt, aim), "{key} centre");
-        let (glyphs, _) = drawn(&rt, link_ink());
-        assert_eq!(glyphs.len(), glyph_count, "{key}: {glyphs:?}");
-        for g in glyphs {
+        let (glyphs, images) = drawn(&rt, link_ink());
+        let units: Vec<[f32; 4]> = glyphs.into_iter().chain(images.into_iter().filter(|r| inside(mid(*r, s), &link))).collect();
+        assert_eq!(units.len(), count, "{key}: {units:?}");
+        for g in units {
             assert!(inside(mid(g, s), &link), "{key} glyph {g:?} outside {:?}", link.rect);
             assert!(hovers(&mut rt, mid(g, s)), "{key} glyph {g:?} misses");
         }
     }
 
-    // Emoji: the two before @kit take no press, the one inside "🎉 docs" opens it.
-    let (_, images) = drawn(&rt, link_ink());
-    if images.is_empty() {
-        eprintln!("skipping emoji hit checks: no colour emoji font installed");
-        return;
-    }
-    assert_eq!(images.len(), 3, "{images:?}");
+    // Emoji: the two before @kit take no press, the one inside "🎉 docs" opens it. The line's
+    // units left to right, each a glyph or a colour emoji image: 😀 😀 @ k i t 🎉 d o c s.
+    let line = find(&rt, "emoji");
+    let mut units: Vec<[f32; 4]> = rt.instances.iter()
+        .filter(|i| (i.params[1] == rune::render::KIND_GLYPH || i.params[1] == rune::render::KIND_IMAGE) && inside(mid(i.rect, s), &line))
+        .map(|i| i.rect).collect();
+    units.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(units.len(), 11, "{units:?}");
     let (kit, party) = (find(&rt, "user:kit"), find(&rt, "party"));
-    let mut images = images;
-    images.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    for e in &images[..2] {
+    for e in &units[..2] {
         assert!(!inside(mid(*e, s), &kit) && !hovers(&mut rt, mid(*e, s)), "leading emoji {e:?}");
     }
-    assert!(kit.rect[0] * s > images[1][0] + images[1][2] - 1.0, "@kit starts after the emoji");
-    assert!(inside(mid(images[2], s), &party) && hovers(&mut rt, mid(images[2], s)), "🎉 is part of its link");
-    rt.pointer_down(mid(images[2], s).0, mid(images[2], s).1);
-    rt.pointer_up(mid(images[2], s).0, mid(images[2], s).1);
+    assert!(kit.rect[0] * s > units[1][0] + units[1][2] - 1.0, "@kit starts after the emoji");
+    assert!(inside(mid(units[6], s), &party) && hovers(&mut rt, mid(units[6], s)), "🎉 is part of its link");
+    rt.pointer_down(mid(units[6], s).0, mid(units[6], s).1);
+    rt.pointer_up(mid(units[6], s).0, mid(units[6], s).1);
     rt.frame(1.0 / 60.0);
     assert_eq!(rt.state.opened, ["party"]);
 }

@@ -36,8 +36,16 @@ fn view(s: &Demo, cx: &mut Cx<Demo>) -> El {
     root(body, layers)
 }
 
+/// A disabled control fades as CSS `opacity` does on the web page the kit copies: as one layer
+/// where its paints overlap (`El::layer_opacity`), so a label over its fill shows the fill as it
+/// is (`a_disabled_contrast_button_fades_as_the_browser_does` shows it in pixels). Disabled
+/// styling opens no other scope: each is a plain fade at the kit's disabled alpha (0.4 to 0.5),
+/// with no blend, blur or turn, none inside another, and at most one per control.
 #[test]
-fn disabled_controls_produce_no_layer_scopes() {
+fn disabled_controls_fade_each_as_one_plain_layer() {
+    // the controls each case draws: two radio items, a select, two segments, a field, an area,
+    // a text field, three buttons, an icon button, two switches, a menu item, an option
+    let controls = [2, 1, 2, 1, 1, 1, 3, 1, 2, 1, 1];
     for dark in [false, true] {
         for case in 0..11 {
             let mut s = Demo { case, ..Default::default() };
@@ -45,8 +53,19 @@ fn disabled_controls_produce_no_layer_scopes() {
             let mut rt = Runtime::new(s, view, (400.0, 600.0), Env { system_dark: dark, scale: 2.0 });
             rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
             assert!(!rt.instances.is_empty(), "case {case} must paint");
-            assert!(rt.instances.iter().all(|i| i.params[1] != KIND_LAYER && i.params[1] != KIND_LAYER_END),
-                "case {case} dark={dark}: disabled styling introduced a scope");
+            let (mut depth, mut fades) = (0, 0);
+            for i in &rt.instances {
+                if i.params[1] == KIND_LAYER {
+                    depth += 1;
+                    fades += 1;
+                    assert_eq!(depth, 1, "case {case} dark={dark}: a scope inside another");
+                    assert!((0.4..=0.5).contains(&i.fill[3]) && i.params[0] == 0.0 && i.params[2] == 0.0 && i.border == [0.0; 4],
+                        "case {case} dark={dark}: disabled styling opened a scope that is not a plain fade: {i:?}");
+                } else if i.params[1] == KIND_LAYER_END {
+                    depth -= 1;
+                }
+            }
+            assert!(fades <= controls[case], "case {case} dark={dark}: {fades} fades for {} controls", controls[case]);
             if case == 9 { assert!(rt.elements().iter().any(|e| e.role == "menuitemcheckbox")); }
             if case == 10 { assert!(rt.elements().iter().any(|e| e.role == "option")); }
         }

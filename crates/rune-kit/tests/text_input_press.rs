@@ -401,11 +401,24 @@ fn a_plain_field_draws_no_box_but_still_focuses_on_a_press_anywhere_and_types() 
     assert_eq!(ink(&rt, "invalid"), 0, "hovered + invalid plain draws no box, hover tint or outline");
     assert!(ink(&rt, "boxed") > 0);
     assert_eq!(by_path(&rt, "invalid/value/input").text_color, Some(k.c.danger.fg), "invalid plain shows as red text");
+    // A disabled field fades as CSS `opacity: 0.5` does, as one layer (text_input.rs
+    // `layer_opacity`): its glyph keeps its own alpha inside the layer, and what reaches the
+    // screen is that alpha times the open layers' opacities.
     let dis_inp = by_path(&rt, "disabled/value/input").rect;
-    let dis_glyph = rt.instances.iter().find(|i| {
-        i.params[1] == rune::render::KIND_GLYPH && i.rect[0] >= dis_inp[0] && i.rect[0] < dis_inp[0] + dis_inp[2] && i.rect[1] >= dis_inp[1] && i.rect[1] < dis_inp[1] + dis_inp[3]
-    }).expect("disabled glyph");
-    assert!((dis_glyph.fill[3] - 0.5).abs() < 0.01, "disabled plain dims to 0.5: {:?}", dis_glyph.fill);
+    let (mut layers, mut dis_glyph) = (Vec::new(), None);
+    for i in &rt.instances {
+        let kind = i.params[1];
+        if kind == rune::render::KIND_LAYER {
+            layers.push(i.fill[3]);
+        } else if kind == rune::render::KIND_LAYER_END {
+            layers.pop();
+        } else if kind == rune::render::KIND_GLYPH && i.rect[0] >= dis_inp[0] && i.rect[0] < dis_inp[0] + dis_inp[2] && i.rect[1] >= dis_inp[1] && i.rect[1] < dis_inp[1] + dis_inp[3] {
+            dis_glyph = Some((i.fill, layers.iter().product::<f32>()));
+            break;
+        }
+    }
+    let (fill, faded) = dis_glyph.expect("disabled glyph");
+    assert!((fill[3] * faded - 0.5).abs() < 0.01, "disabled plain dims to 0.5: {fill:?} in layers fading to {faded}");
 
     // In the 56 pt plain launcher header, leading icon (18 pt), input (24 pt), placeholder glyphs and clear button (28 pt) are all vertically centred.
     let b = plain.rect;
