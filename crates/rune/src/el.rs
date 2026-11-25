@@ -507,8 +507,11 @@ impl std::fmt::Debug for PickRead {
 
 /// What an `El::selection_copy` element copies for a selection inside it.
 pub(crate) type SelectionCopy = Rc<dyn Fn(&crate::TextSelection) -> Option<String>>;
-/// One `El::selection_menu_item`: its id, its title, and what picking it runs.
-pub(crate) type SelectionMenuItem = (String, String, Rc<dyn Fn(crate::states::States<'_>, &crate::TextSelection, &mut Tx)>);
+/// One `El::selection_menu_item`: its id, its title, what picking it runs, and for
+/// `El::selection_menu_item_when` which selections it is offered for.
+pub(crate) type SelectionMenuItem = (String, String, Rc<dyn Fn(crate::states::States<'_>, &crate::TextSelection, &mut Tx)>, Option<SelectionMenuWhen>);
+/// `El::selection_menu_item_when`: whether its item is offered for a selection.
+pub(crate) type SelectionMenuWhen = Rc<dyn Fn(&crate::TextSelection) -> bool>;
 /// `El::on_highlight_press`: the key of the highlight pressed.
 pub(crate) type HighlightPressFn = Rc<dyn Fn(crate::states::States<'_>, &str, &mut Tx)>;
 /// `El::on_selection_change`.

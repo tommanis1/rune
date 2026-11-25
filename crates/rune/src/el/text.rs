@@ -547,7 +547,16 @@ impl El {
     /// the click was outside the selection. For an app's own actions on selected text, such
     /// as Comment. Disabled while nothing is selected.
     pub fn selection_menu_item<S: 'static>(mut self, id: impl Into<String>, title: impl Into<String>, f: impl Fn(&mut S, &crate::TextSelection, &mut Tx) + 'static) -> Self {
-        self.handlers.selection_menu.push((id.into(), title.into(), Rc::new(move |s, sel, tx| f(downcast::<S>(s), sel, tx))));
+        self.handlers.selection_menu.push((id.into(), title.into(), Rc::new(move |s, sel, tx| f(downcast::<S>(s), sel, tx)), None));
+        self
+    }
+    /// [`El::selection_menu_item`], offered only for a selection `when` holds of: a Comment
+    /// on one passage left out of the menu of a selection that spans two, which still copies.
+    /// It keeps its id's place all the same, so a farther element's item of that id does not
+    /// come back in its stead.
+    pub fn selection_menu_item_when<S: 'static>(mut self, id: impl Into<String>, title: impl Into<String>, when: impl Fn(&crate::TextSelection) -> bool + 'static, f: impl Fn(&mut S, &crate::TextSelection, &mut Tx) + 'static) -> Self {
+        self = self.selection_menu_item(id, title, f);
+        if let Some(item) = self.handlers.selection_menu.last_mut() { item.3 = Some(Rc::new(when)); }
         self
     }
     /// Runs with a highlight's key when a click (a primary press and release that selected
