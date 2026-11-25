@@ -453,15 +453,21 @@ impl<S: 'static> Runtime<S> {
             Some(key) => Some(self.nodes.iter().position(|n| crate::flight::selects(key, &n.path, n.key.as_deref()))?),
             None => None,
         };
+        self.node_at(scope, x, y, pick).map(|i| Picked {
+            path: self.nodes[i].path.clone(),
+            key: self.nodes[i].key.clone(),
+        })
+    }
+
+    /// The node [`Runtime::element_at`] finds at (`x`, `y`), among node `scope` and its
+    /// descendants when given (a drag's selection group: `group_point`).
+    pub(super) fn node_at(&self, scope: Option<usize>, x: f32, y: f32, pick: Pick) -> Option<usize> {
         let n = self.nodes.len();
         let at = |k: usize| if self.layer_paint_order.is_empty() { k } else { self.layer_paint_order[k] };
         let count = if self.layer_paint_order.is_empty() { n } else { self.layer_paint_order.len() };
         (0..count).rev().map(at).find(|&i| {
             scope.is_none_or(|scope| std::iter::successors(Some(i), |&p| self.nodes[p].parent).any(|p| p == scope))
                 && self.pickable(i, x, y, pick)
-        }).map(|i| Picked {
-            path: self.nodes[i].path.clone(),
-            key: self.nodes[i].key.clone(),
         })
     }
 

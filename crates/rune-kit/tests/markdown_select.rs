@@ -1,6 +1,7 @@
 //! `Markdown::selectable`: one selection across a message's paragraphs, list items and code
 //! blocks, copied as plain text (blank lines between paragraphs, `- ` before items, no fences), with links still opening on a
-//! click, inside memo'd rows and while the message streams in.
+//! click, inside memo'd rows and while the message streams in; in a page (`El::select_texts`) a
+//! message that doesn't say selectable copies as one that does.
 #![cfg(feature = "markdown")]
 
 use rune::runtime::ElementInfo;
@@ -8,17 +9,18 @@ use rune::{Cursor, Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, memo};
 use rune_kit::{Kit, Markdown};
 
 #[derive(Default)]
-struct S { msgs: Vec<String>, selectable: bool, opened: Vec<String> }
+struct S { msgs: Vec<String>, selectable: bool, opened: Vec<String>, page: bool }
 
 const FIRST: &str = "Hello **world** and [link](https://x.dev/a).\n\n- alpha\n- beta\n\n```\nfn main() {}\n```\n";
 
 fn view(s: &S, _: &mut Cx<S>) -> El {
     let k = Kit::neutral(true);
-    col().w_full().gap(24.0).padding(10.0).children(s.msgs.iter().enumerate().map(|(i, m)| {
+    let c = col().w_full().gap(24.0).padding(10.0).children(s.msgs.iter().enumerate().map(|(i, m)| {
         memo(format!("m{i}"), (m, s.selectable), || {
             Markdown::new(m.clone()).selectable(s.selectable).on_link(|s: &mut S, url| s.opened.push(url.to_owned())).build(&k)
         })
-    }))
+    }));
+    if s.page { c.select_texts(true) } else { c }
 }
 
 fn runtime(selectable: bool) -> Runtime<S> {
@@ -26,7 +28,7 @@ fn runtime(selectable: bool) -> Runtime<S> {
 }
 
 fn runtime_with(msgs: &[&str], selectable: bool) -> Runtime<S> {
-    let s = S { msgs: msgs.iter().map(|m| m.to_string()).collect(), selectable, opened: Vec::new() };
+    let s = S { msgs: msgs.iter().map(|m| m.to_string()).collect(), selectable, ..S::default() };
     let mut rt = Runtime::new(s, view, (480.0, 800.0), Env::new(true, 2.0));
     rt.frame(0.0);
     rt
@@ -243,4 +245,18 @@ fn a_quote_with_paragraphs_a_list_and_code_copies_as_plain_text() {
     let one = glyphs(&rt, "m0/b1/#1/b2/i0/#1/b0");
     drag(&mut rt, before(one[1]), (two[2].0 + 3.0, two[2].1));
     assert_eq!(rt.selected_text().as_deref(), Some("ne\n- two"));
+}
+
+/// In a page (`El::select_texts`, as an app's window is), a message not saying selectable: a
+/// list item's marker is no text of the page's, so a drag across the items copies each after its
+/// `- ` alone, never the drawn "•" before it (yaaihh N-1104 p1196: "•\t- The list of …").
+#[test]
+fn in_a_page_a_drag_across_list_items_copies_them_without_their_drawn_markers() {
+    let s = S { msgs: vec![FIRST.to_string(), "Second message".to_string()], page: true, ..S::default() };
+    let mut rt = Runtime::new(s, view, (480.0, 800.0), Env::new(true, 2.0));
+    rt.frame(0.0);
+    let (para, code) = (glyphs(&rt, "m0/b0"), glyphs(&rt, "m0/b2"));
+    drag(&mut rt, before(para[1]), before(code[2]));
+    let got = rt.selected_text().unwrap_or_default();
+    assert!(got.contains("- alpha\n- beta") && !got.contains('\u{2022}'), "{got:?}");
 }

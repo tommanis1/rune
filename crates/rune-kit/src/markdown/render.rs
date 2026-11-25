@@ -634,7 +634,9 @@ impl Renderer {
                         Some(n) => format!("{}.", n + k as u64),
                         None => "•".into(),
                     };
-                    let marker = text(marker).font(s.body).color(s.muted).exact_lines().w(indent);
+                    // a list item's marker isn't text a page selects (`El::select_texts`), as it wasn't
+                    // selectable before pages: a selection or a copy takes the item's `copy_prefix` instead
+                    let marker = text(marker).font(s.body).color(s.muted).exact_lines().w(indent).select_texts(false);
                     let marker = if s.list_outside { marker.align(Align::End).pr(space) } else { marker.align(Align::Center) };
                     // The item's place in the list says what its marker shows.
                     c = c.child(

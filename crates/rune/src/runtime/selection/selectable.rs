@@ -580,14 +580,39 @@ impl<S: 'static> Runtime<S> {
         Some(n.elided.map_or(at, |e| e.content(at)).min(spec.content.len()))
     }
 
-    /// The text of group `g` a drag from `anchor` reaches at (x, y), and the byte there. Texts
-    /// whose boxes overlap vertically (a table row's cells) form a band; in a band the point
-    /// takes the text nearest it across. Between bands a drag down stops at the end of the band
-    /// above, and a drag up at the start of the band below, so it reaches no further than the
-    /// pointer has.
+    /// The text of group `g` a drag from `anchor` reaches at (x, y), and the byte there. The
+    /// point goes into the texts under the element it is over: those of the nearest of its
+    /// ancestors whose texts reach the pointer's height (that text alone over a text; a table
+    /// row's under a short cell's padding), as a browser takes a point into the block under it.
+    /// Beside a list item it stays in that list, never in a column beside that only shares its
+    /// height, as every column does in a page as wide as the window (`El::select_texts`).
+    /// Among those, texts whose boxes overlap vertically (a table row's cells) form a band; in a
+    /// band the point takes the text nearest it across. Between bands a drag down stops at the
+    /// end of the band above, and a drag up at the start of the band below, so it reaches no
+    /// further than the pointer has.
     fn group_point(&self, g: usize, anchor: virtual_selection::EndRef, x: f32, y: f32) -> Option<(usize, usize)> {
         use virtual_selection::EndRef;
         let mut boxes: Vec<_> = self.group_texts(g).into_iter().filter_map(|j| Some((j, self.shown_box(j)?))).collect();
+        if let Some(over) = self.node_at(Some(g), x, y, crate::Pick::default()) {
+            // How far up from `over` each text meets its ancestors: the texts under its ancestor
+            // `d` up are those meeting at `d` or nearer.
+            let up: std::collections::HashMap<usize, usize> =
+                std::iter::successors(Some(over), |&p| self.nodes[p].parent).enumerate().map(|(d, a)| (a, d)).collect();
+            let meets: Vec<usize> = boxes.iter()
+                .map(|&(j, _)| std::iter::successors(Some(j), |&p| self.nodes[p].parent).find_map(|a| up.get(&a).copied()).unwrap_or(usize::MAX))
+                .collect();
+            let mut ups = meets.clone();
+            ups.sort_unstable();
+            ups.dedup();
+            let reach = ups.into_iter().find(|&d| {
+                let (top, bottom) = boxes.iter().zip(&meets).filter(|&(_, &m)| m <= d)
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(t, b), ((_, r), _)| (t.min(r[1]), b.max(r[3])));
+                y >= top && y < bottom
+            });
+            if let Some(d) = reach {
+                boxes = boxes.into_iter().zip(meets).filter(|&(_, m)| m <= d).map(|(b, _)| b).collect();
+            }
+        }
         boxes.sort_by(|a, b| a.1[1].total_cmp(&b.1[1]));
         // Bands as (top, bottom, first text, last text), with their texts in `boxes[from..to]`.
         let mut bands: Vec<(f32, f32, usize, usize)> = Vec::new();
