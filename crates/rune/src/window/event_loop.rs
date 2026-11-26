@@ -71,6 +71,9 @@ fn run_configured(factory: Factory, args: Args, accessory: bool) -> Result<(), S
             .with_default_menu(false)
             .with_activate_ignoring_other_apps(false);
     }
+    // Win32 windows may live on any thread; an app's test harness runs its window off the main one.
+    #[cfg(target_os = "windows")]
+    winit::platform::windows::EventLoopBuilderExtWindows::with_any_thread(&mut builder, true);
     let event_loop = builder.build().inspect_err(|_| crate::render::discard_prewarm()).map_err(event_loop_error)?;
     event_loop.set_control_flow(ControlFlow::Wait);
     #[cfg(target_os = "macos")]
