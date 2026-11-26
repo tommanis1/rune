@@ -57,6 +57,28 @@ pub(crate) fn visible(edges: [f32; 4], clip: [f32; 4]) -> Option<[f32; 4]> {
     (x1 - x0 >= 1.0 && y1 - y0 >= 1.0).then(|| [x0, y0, x1 - x0, y1 - y0])
 }
 
+/// Views asked to be made before any frame draws them, oldest first.
+static WARM: Mutex<Vec<WebSurface>> = Mutex::new(Vec::new());
+
+/// SURFACE's view made now, hidden, its page loading: the first frame that draws it only moves and shows it. Asked
+/// again for a view made or asked already, nothing.
+pub fn warm(surface: WebSurface) {
+    let mut w = WARM.lock().unwrap_or_else(|e| e.into_inner());
+    if !w.iter().any(|s| s.id == surface.id) {
+        w.push(surface);
+    }
+}
+
+/// The views asked warm and not made yet, oldest first.
+pub fn warm_waiting() -> Vec<WebSurface> {
+    WARM.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[cfg_attr(not(all(target_os = "windows", feature = "web")), allow(dead_code))]
+pub(crate) fn take_warm() -> Vec<WebSurface> {
+    std::mem::take(&mut *WARM.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// Messages pages posted with `window.ipc.postMessage`, by view id, oldest first.
 static INBOX: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
