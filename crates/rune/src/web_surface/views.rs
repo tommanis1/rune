@@ -39,9 +39,8 @@ impl Views {
         let warm: Vec<_> = take_warm().into_iter().filter(|s| !self.views.contains_key(&s.id) && !self.failed.contains_key(&s.id)).collect();
         for s in warm {
             let d = WebDraw { surface: std::rc::Rc::new(s), rect: [0.0, 0.0, 1.0, 1.0] };
-            match self.build(window, &d) {
+            match self.build(window, &d, false) {
                 Ok(web) => {
-                    let _ = web.set_visible(false);
                     self.views.insert(d.surface.id.clone(), View { web, url: d.surface.url.clone(), shown: false });
                 }
                 Err(e) => {
@@ -64,7 +63,7 @@ impl Views {
                         v.shown = true;
                     }
                 }
-                None if !self.failed.contains_key(&s.id) => match self.build(window, d) {
+                None if !self.failed.contains_key(&s.id) => match self.build(window, d, true) {
                     Ok(web) => {
                         self.views.insert(s.id.clone(), View { web, url: s.url.clone(), shown: true });
                     }
@@ -84,7 +83,7 @@ impl Views {
         }
     }
 
-    fn build(&mut self, window: &std::sync::Arc<Window>, d: &WebDraw) -> Result<wry::WebView, String> {
+    fn build(&mut self, window: &std::sync::Arc<Window>, d: &WebDraw, visible: bool) -> Result<wry::WebView, String> {
         let s = &d.surface;
         if !loopback(&s.url) {
             return Err(format!("not a loopback page: {}", s.url));
@@ -96,6 +95,7 @@ impl Views {
             .with_url(&s.url)
             .with_initialization_script(&s.script)
             .with_bounds(bounds(d.rect))
+            .with_visible(visible)
             .with_navigation_handler(|url| loopback(&url))
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
             .with_ipc_handler(move |req| {
