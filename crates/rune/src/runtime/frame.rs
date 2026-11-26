@@ -46,6 +46,7 @@ impl<S: 'static> Runtime<S> {
     }
 
     /// Whether the window has the keyboard focus, as its last focus event said.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub(crate) fn has_window_focus(&self) -> bool { self.window_focused == Some(true) }
 
     /// Queue a native focus transition. Repeated notifications do not repeat the callback.

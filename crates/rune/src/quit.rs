@@ -53,6 +53,7 @@ pub(crate) enum Event {
     /// The loop closed the windows for the session's end (`Effect::CloseAndExit`).
     WindowsClosed,
     /// The system took the quit back (another app refused a logoff): the app runs on.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Cancel,
     /// The event loop ended.
     Exited,

@@ -413,17 +413,6 @@ fn compare(old: &Painted, new: &Painted, size: (u32, u32), sampled: Vec<[f32; 4]
     (plain, None)
 }
 
-/// The share of a `size` window (device pixels) a damage-tracked frame redraws going from the
-/// instances `old` to `new` (`Runtime::instances`, before culling), and whether it moves the
-/// kept pixels to follow a scroll. For tests of an app's own screens.
-pub fn damage_share(old: &[Instance], new: &[Instance], size: (u32, u32)) -> (f64, bool) {
-    let (mut a, mut b) = (Painted::default(), Painted::default());
-    a.fill(old, size);
-    b.fill(new, size);
-    let (damage, shift) = compare(&a, &b, size, Vec::new());
-    (damage.area(size) as f64 / (f64::from(size.0) * f64::from(size.1)), shift.is_some())
-}
-
 /// Edges of what changed from `old` to `new`, pushed onto `out`.
 fn changed(old: &Painted, new: &Painted, size: (u32, u32), out: &mut Vec<[f32; 4]>) {
     let (a, b) = (&old.keys, &new.keys);
