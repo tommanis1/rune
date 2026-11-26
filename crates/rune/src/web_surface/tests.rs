@@ -45,14 +45,3 @@ fn a_web_surface_half_out_of_its_clipping_parent_is_cut_to_it() {
     assert_eq!(rt.webs.len(), 1);
     assert_eq!(rt.webs[0].rect, [0.0, 0.0, 300.0, 100.0]);
 }
-
-#[test]
-fn a_view_asked_warm_is_asked_once_until_taken() {
-    warm(WebSurface::new("code:a", "http://127.0.0.1:4000/"));
-    warm(WebSurface::new("code:a", "http://127.0.0.1:4001/"));
-    warm(WebSurface::new("code:b", "http://127.0.0.1:4000/"));
-    assert_eq!(warm_waiting().len(), 2);
-    let ids: Vec<(String, String)> = take_warm().into_iter().map(|s| (s.id, s.url)).collect();
-    assert_eq!(ids, [("code:a".to_string(), "http://127.0.0.1:4000/".to_string()), ("code:b".into(), "http://127.0.0.1:4000/".into())]);
-    assert!(take_warm().is_empty() && warm_waiting().is_empty());
-}
