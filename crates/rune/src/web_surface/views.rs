@@ -1,7 +1,7 @@
 //! The window's WebView2 views (wry), one per `WebSurface::id`, moved to each frame's rects and hidden when not drawn;
-//! one asked warm made hidden before its first draw.
+//! one asked warm made hidden before its first draw; one asked closed dropped when not drawn.
 
-use super::{loopback, post, take_warm, WebDraw};
+use super::{loopback, post, take_closing, take_warm, WebDraw};
 use std::collections::HashMap;
 use std::sync::Weak;
 use winit::window::Window;
@@ -30,6 +30,12 @@ fn bounds(rect: [f32; 4]) -> wry::Rect {
 impl Views {
     /// Makes the window's views match DRAWS: new ones built, drawn ones moved and shown, the rest hidden.
     pub(crate) fn update(&mut self, window: &std::sync::Arc<Window>, draws: &[WebDraw]) {
+        for id in take_closing() {
+            if !draws.iter().any(|d| d.surface.id == id) {
+                self.views.remove(&id);
+                self.failed.remove(&id);
+            }
+        }
         let warm: Vec<_> = take_warm().into_iter().filter(|s| !self.views.contains_key(&s.id) && !self.failed.contains_key(&s.id)).collect();
         for s in warm {
             let d = WebDraw { surface: std::rc::Rc::new(s), rect: [0.0, 0.0, 1.0, 1.0] };

@@ -79,6 +79,24 @@ pub(crate) fn take_warm() -> Vec<WebSurface> {
     std::mem::take(&mut *WARM.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
+/// Views to close, by id, oldest first.
+static CLOSING: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// View ID closed at the next frame that does not draw it, its page and its connections let go; one asked warm and
+/// not made yet is not made. A later draw or warm makes it again.
+pub fn close(id: &str) {
+    WARM.lock().unwrap_or_else(|e| e.into_inner()).retain(|s| s.id != id);
+    let mut c = CLOSING.lock().unwrap_or_else(|e| e.into_inner());
+    if !c.iter().any(|x| x == id) {
+        c.push(id.to_string());
+    }
+}
+
+#[cfg_attr(not(all(target_os = "windows", feature = "web")), allow(dead_code))]
+pub(crate) fn take_closing() -> Vec<String> {
+    std::mem::take(&mut *CLOSING.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// Messages pages posted with `window.ipc.postMessage`, by view id, oldest first.
 static INBOX: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
