@@ -19,6 +19,7 @@ impl<S: 'static> Runtime<S> {
         self.marks.clear();
         self.icon_aprons.clear();
         self.surfaces.clear();
+        self.webs.clear();
         self.materials.clear();
         self.hits.clear();
         self.clear_help_hits();
@@ -831,6 +832,10 @@ impl<S: 'static> Runtime<S> {
                 visible
             };
             let painted = !skip_paint && effective_opacity > 0.001 && o > 0.001 && paint_visible;
+            if let Some(web) = &n.web && effective_opacity > 0.001 && o > 0.001 && !self.subtree_exiting(i)
+                && let Some(rect) = crate::web_surface::visible(r, clip) {
+                self.webs.push(crate::web_surface::WebDraw { surface: web.clone(), rect });
+            }
             // Unpulled out of sight, a video still counts, so a scroll across a clip edge doesn't commit.
             if !painted && let Some((surface, _)) = &n.vis.surface { video_signature = crate::video::fold_unpulled(video_signature, surface); }
             if painted {

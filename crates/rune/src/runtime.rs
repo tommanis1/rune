@@ -469,6 +469,8 @@ pub struct Runtime<S: 'static> {
     pub marks: Vec<u32>,
     pub track_marks: bool,
     pub surfaces: Vec<crate::native_surface::SurfaceDraw>,
+    /// `El::web_surface` elements drawn this frame, each with its visible rect.
+    pub(crate) webs: Vec<crate::web_surface::WebDraw>,
     /// `El::system_material` elements built this frame, in paint order.
     pub(crate) materials: Vec<crate::system_material::MaterialDraw>,
     /// The shell shows native views for the first `MAX_NATIVE_MATERIALS` of `materials`; their
@@ -887,6 +889,7 @@ impl<S: 'static> Runtime<S> {
             marks: Vec::new(),
             track_marks: false,
             surfaces: Vec::new(),
+            webs: Vec::new(),
             materials: Vec::new(),
             native_materials: false,
             hits: Vec::new(),

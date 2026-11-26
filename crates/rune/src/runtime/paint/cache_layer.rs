@@ -107,6 +107,7 @@ impl<S: 'static> Runtime<S> {
                     || n.vis.pixels.is_some()
                     || n.vis.surface.is_some()
                     || (n.material.is_some() && self.native_materials)
+                    || n.web.is_some()
                     // Never retain a raster of a secret, even when the field is unfocused.
                     || n.text.as_ref().is_some_and(|t| t.redacted)
                     || n.input.as_ref().is_some_and(|inp| inp.edit.focused || inp.edit.is_secure())

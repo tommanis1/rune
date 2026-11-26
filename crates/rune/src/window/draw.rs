@@ -357,6 +357,8 @@ impl<S: 'static> Host<S> {
         l.native.materials.present(&rt.materials, rt.env.scale, || gpu.queue.present(frame));
         #[cfg(not(target_os = "macos"))]
         gpu.queue.present(frame);
+        #[cfg(all(target_os = "windows", feature = "web"))]
+        l.native.webs.update(&l.window, &rt.webs);
         crate::render::gpu_events::presented();
         #[cfg(target_os = "macos")]
         if let Some(shadow) = &l.native.shadow { shadow.presented(); }

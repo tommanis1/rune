@@ -45,6 +45,8 @@ pub(crate) struct ElCold {
     /// `El::help_above`: the tooltip shows above the element.
     pub(crate) help_above: bool,
     pub(crate) material: Option<crate::SystemMaterial>,
+    /// `El::web_surface`: the page a native web view shows on this element.
+    pub(crate) web: Option<Rc<crate::web_surface::WebSurface>>,
     /// `El::aspect_fit`'s width over height; 0 when unset.
     pub(crate) aspect_fit: f32,
     /// `El::level` and `El::expanded`.
@@ -88,6 +90,7 @@ impl Empty for ElCold {
         help_cut: false,
         help_above: false,
         material: None,
+        web: None,
         aspect_fit: 0.0,
         a11y: A11y::EMPTY,
         select_texts: None,

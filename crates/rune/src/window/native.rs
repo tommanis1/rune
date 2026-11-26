@@ -40,6 +40,9 @@ pub(super) struct Native {
     pub(super) cloak: crate::platform::win32::Cloak,
     /// The frame without a title bar a window with `App::titlebar` has.
     pub(super) frame: Option<crate::platform::win32::CustomFrame>,
+    /// `El::web_surface` views over the drawable.
+    #[cfg(feature = "web")]
+    pub(super) webs: crate::web_surface::views::Views,
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", all(unix, not(target_os = "ios"), not(target_os = "android")))))]

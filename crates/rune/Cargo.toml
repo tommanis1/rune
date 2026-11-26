@@ -10,6 +10,8 @@ default = ["accessibility", "dbus", "embedded-fonts", "metal-backend", "ogg-audi
 # Disable when AppSpec::fonts supplies the app's own fonts to omit the bytes from the wasm.
 # Native builds always bundle Inter.
 embedded-fonts = []
+# Native web views for `El::web_surface`: WebView2 through wry on Windows.
+web = ["dep:wry"]
 # Fall back to WebGL2 on wasm32 when WebGPU is unavailable.
 webgl = ["wgpu/webgl"]
 # Headless benchmark instrumentation; ordinary builds contain no phase clocks.
@@ -167,6 +169,8 @@ xkbcommon = "0.9"
 # D3D12 shared textures for `NativeSurface` (`native_surface::windows`), on wgpu-hal's version.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Direct3D12", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_System_Com"] }
 accesskit_windows = { version = "0.35.2", optional = true }
+# `El::web_surface`'s WebView2 views (feature `web`).
+wry = { version = "0.57", default-features = false, optional = true }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_RemoteDesktop", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Time"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

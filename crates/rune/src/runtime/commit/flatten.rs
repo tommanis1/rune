@@ -340,6 +340,7 @@ fn node_cold_needed(c: &NodeCold) -> bool {
         || c.pixel_aspect.is_some()
         || c.aspect_fit.is_some()
         || c.material.is_some()
+        || c.web.is_some()
         || c.help.is_some()
         || c.help_cut
         || c.help_above;
@@ -502,6 +503,7 @@ fn flatten_owned(
             pixel_aspect,
             aspect_fit,
             material: c.material,
+            web: c.web,
             help: c.help,
             help_cut: c.help_cut,
             help_above: c.help_above,
@@ -708,6 +710,7 @@ fn flatten_ref(
             pixel_aspect,
             aspect_fit,
             material: c.material,
+            web: c.web.clone(),
             help: c.help.clone(),
             help_cut: c.help_cut,
             help_above: c.help_above,
