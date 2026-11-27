@@ -61,11 +61,14 @@ pub(crate) fn visible(edges: [f32; 4], clip: [f32; 4]) -> Option<[f32; 4]> {
 static WARM: Mutex<Vec<WebSurface>> = Mutex::new(Vec::new());
 
 /// SURFACE's view made now, hidden, its page loading: the first frame that draws it only moves and shows it. Asked
-/// again for a view made or asked already, nothing.
+/// again for a view made already, it is moved to SURFACE's page if that is another; asked again before it is made,
+/// the last ask's page is the one made. A close asked of it before is called off.
 pub fn warm(surface: WebSurface) {
+    CLOSING.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| *c != surface.id);
     let mut w = WARM.lock().unwrap_or_else(|e| e.into_inner());
-    if !w.iter().any(|s| s.id == surface.id) {
-        w.push(surface);
+    match w.iter_mut().find(|s| s.id == surface.id) {
+        Some(s) => *s = surface,
+        None => w.push(surface),
     }
 }
 
@@ -82,7 +85,7 @@ pub(crate) fn take_warm() -> Vec<WebSurface> {
 /// Views to close, by id, oldest first.
 static CLOSING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// View ID closed at the next frame that does not draw it, its page and its connections let go; one asked warm and
+/// View ID closed at the first frame that does not draw it, its page and its connections let go; one asked warm and
 /// not made yet is not made. A later draw or warm makes it again.
 pub fn close(id: &str) {
     WARM.lock().unwrap_or_else(|e| e.into_inner()).retain(|s| s.id != id);
