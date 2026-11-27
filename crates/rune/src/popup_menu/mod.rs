@@ -318,6 +318,7 @@ pub(crate) enum Phase {
     #[default]
     Opening,
     Open,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     Resolved(Option<String>),
     Cancelled,
 }
@@ -335,6 +336,7 @@ pub(crate) struct Session {
 
 impl Session {
     /// `Opening` → `Open`, as the menu comes up. False when it was cancelled first.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub(crate) fn begin(&self) -> bool {
         let mut phase = self.phase.borrow_mut();
         if *phase != Phase::Opening { return false; }
@@ -344,6 +346,7 @@ impl Session {
 
     /// `Opening` or `Open` → `Resolved`: the menu closed with `picked`. False, and the answer
     /// dropped, when it was cancelled first.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub(crate) fn resolve(&self, picked: Option<String>) -> bool {
         let mut phase = self.phase.borrow_mut();
         if !matches!(*phase, Phase::Opening | Phase::Open) { return false; }
