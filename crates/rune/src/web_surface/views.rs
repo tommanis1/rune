@@ -43,8 +43,9 @@ impl Views {
         for s in take_warm().into_iter().filter(|s| !self.failed.contains_key(&s.id)) {
             match self.views.get_mut(&s.id) {
                 Some(v) if v.url != s.url && loopback(&s.url) => {
-                    let _ = v.web.load_url(&s.url);
-                    v.url = s.url.clone();
+                    if v.web.load_url(&s.url).is_ok() {
+                        v.url = s.url.clone();
+                    }
                 }
                 Some(_) => {}
                 None => warm.push(s),
@@ -66,8 +67,7 @@ impl Views {
             let s = &d.surface;
             match self.views.get_mut(&s.id) {
                 Some(v) => {
-                    if v.url != s.url && loopback(&s.url) {
-                        let _ = v.web.load_url(&s.url);
+                    if v.url != s.url && loopback(&s.url) && v.web.load_url(&s.url).is_ok() {
                         v.url = s.url.clone();
                     }
                     let _ = v.web.set_bounds(bounds(d.rect));
