@@ -751,24 +751,41 @@ impl RuntimeCore {
         }
         let text = self.copy_text(app);
         let html = text.as_ref().and_then(|_| self.copy_html());
-        let Some(menu) = link_menu::build_context_menu(link_menu::ContextMenuTarget {
+        let Some(mut menu) = link_menu::build_context_menu(link_menu::ContextMenuTarget {
             has_link: false,
             has_on_link: false,
             image: None,
             selectable: true,
             copy_enabled: text.is_some(),
         }) else { return false };
+        // The app's own items (El::selection_menu_item), the nearest element's first; of an id, the nearest's.
+        let mut extra: Vec<crate::el::SelectionMenuItem> = Vec::new();
+        for p in std::iter::successors(Some(i), |&p| self.tree.nodes[p].parent) {
+            for item in &self.tree.nodes[p].handlers.selection_menu {
+                if !extra.iter().any(|e| e.0 == item.0) { extra.push(item.clone()); }
+            }
+        }
+        let selection = self.selection_snapshot(app);
+        // an item offered only for some selections (El::selection_menu_item_when) is left out
+        // for the others, after the nearest has taken its id
+        if let Some(sel) = &selection { extra.retain(|e| e.3.as_ref().is_none_or(|when| when(sel))); }
+        for (id, title, ..) in &extra {
+            menu = menu.item(crate::PopupItem::new(format!("app:{id}"), title.clone()).enabled(selection.is_some()));
+        }
         log_event!(self, "selection menu {path}");
         self.host.popups.push_back(crate::popup_menu::Request {
             menu,
             anchor: crate::PopupAnchor::Point(x, y),
-            on_pick: Box::new(move |_, picked, tx| {
+            on_pick: Box::new(move |s, picked, tx| {
                 if picked == Some("copy") && let Some(text) = text {
                     match html {
                         Some(html) => tx.copy_rich(crate::ClipboardContent::new(text).with_html(html)),
                         None => tx.copy(text),
                     }
+                    return;
                 }
+                let Some(id) = picked.and_then(|p| p.strip_prefix("app:")) else { return };
+                if let (Some((_, _, f, _)), Some(sel)) = (extra.iter().find(|e| e.0 == id), &selection) { f(s, sel, tx); }
             }),
             field: None,
             text_menu: true,

@@ -4,7 +4,7 @@ use crate::cold::Empty;
 use crate::el::{
     A11yActionFn, AnyPressFn, AtBottomFn, Cursor, DragEndFn, DragFn, DragOutFn, DropSpec, LanguagesFn, LayoutFn,
     LayoutTxFn, ModalSpec, PasteFn, PointerFn, PointerMotionFn, PressFn, ScrollOffsetFn, SelectionChangeFn, SelectionCopy,
-    VisibleRowsFn, WindowFocusFn,
+    SelectionMenuItem, VisibleRowsFn, WindowFocusFn,
 };
 
 /// One custom accessibility action registered via [`crate::El::a11y_action`].
@@ -80,6 +80,8 @@ pub(crate) struct Handlers {
     pub on_scroll_offset: Option<ScrollOffsetFn>,
     pub selection_copy: Option<SelectionCopy>,
     pub on_selection_change: Option<SelectionChangeFn>,
+    /// `El::selection_menu_item`: items this element adds to the selection's Copy menu.
+    pub selection_menu: Vec<SelectionMenuItem>,
     pub cursor: Option<Cursor>,
     pub press_scale: Option<f32>,
     pub press_offset: Option<[f32; 2]>,
@@ -199,6 +201,7 @@ impl Empty for Handlers {
         on_scroll_offset: None,
         selection_copy: None,
         on_selection_change: None,
+        selection_menu: Vec::new(),
         cursor: None,
         press_scale: None,
         press_offset: None,

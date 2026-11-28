@@ -93,6 +93,7 @@ mod selection_api;
 mod selection_copy_breaks;
 mod selection_group;
 mod selection_hidden;
+mod selection_menu;
 mod selection_rects_memo;
 mod selection_run;
 mod selection_toolbar;
