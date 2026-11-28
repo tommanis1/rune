@@ -172,6 +172,9 @@ fn run_configured(factory: Factory, args: Args, accessory: bool) -> Result<(), S
     // window waits for the answer, and by then has it (`portal_appearance::begin`).
     #[cfg(all(target_os = "linux", feature = "dbus"))]
     crate::platform::portal_appearance::begin();
+    // Win32 windows may live on any thread; an app's test harness runs its window off the main one.
+    #[cfg(target_os = "windows")]
+    winit::platform::windows::EventLoopBuilderExtWindows::with_any_thread(&mut builder, true);
     let event_loop = builder.build().inspect_err(|_| { let _ = crate::render::shutdown_prewarm(); }).map_err(event_loop_error)?;
     #[cfg(target_os = "macos")]
     if !beside.session() {
