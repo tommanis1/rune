@@ -73,7 +73,8 @@ fn drag(rt: &mut Runtime<S>, (x, y): (f32, f32), dy: f32, to_x: f32) {
 fn a_reordering_row_dropped_outside_the_list_goes_to_out_and_back_to_its_place() {
     let mut rt = runtime(false);
     let pitch = at(&rt, 2).1 - at(&rt, 1).1;
-    drag(&mut rt, at(&rt, 1), pitch, LIST + 100.0);
+    let from = at(&rt, 1);
+    drag(&mut rt, from, pitch, LIST + 100.0);
     assert_eq!(rt.state.taken, [1], "out took the drop");
     assert!(rt.state.dropped.is_empty(), "the list keeps its order");
     assert_eq!(rt.state.reorder.dragging(), None);
@@ -94,7 +95,8 @@ fn a_reordering_row_dropped_inside_the_list_moves_as_before() {
 #[test]
 fn a_row_that_does_not_reorder_hears_its_drag_and_a_still_press_selects_it() {
     let mut rt = runtime(true);
-    drag(&mut rt, at(&rt, 0), 40.0, LIST + 100.0);
+    let from = at(&rt, 0);
+    drag(&mut rt, from, 40.0, LIST + 100.0);
     assert_eq!(rt.state.heard.first(), Some(&Phase::Down));
     assert!(rt.state.heard.contains(&Phase::Move) && rt.state.heard.last() == Some(&Phase::Up), "{:?}", rt.state.heard);
     let before = rt.state.selects;
