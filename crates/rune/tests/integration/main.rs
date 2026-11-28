@@ -89,6 +89,7 @@ mod scroll_anchor;
 mod scroll_edge_fade;
 mod scroll_to;
 mod scroll_x;
+mod scroll_x_fit;
 mod select_texts;
 mod selectable_text;
 mod selectable_text_edges;
