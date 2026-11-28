@@ -32,6 +32,13 @@ use crate::window::WakeEvent;
 
 /// The first frame's marks (`crate::marks`), for the first window to draw.
 static FIRST_BUILD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Every frame builds before it takes a drawable, and presents only when it draws something
+/// new: a pointer move, a key or an update that changes no pixel costs the GPU and the
+/// compositor nothing. A frame that does change the picture waits for its drawable after the
+/// build, where an input frame elsewhere latches its input after that wait.
+const ON_DEMAND: bool = !cfg!(target_os = "macos");
+
 /// The first frame the swap chain called occluded (a window DXGI won't present, as on a desktop
 /// no one sees): the window then waits `OCCLUDED_RETRY` before it tries again.
 static FIRST_OCCLUDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -419,8 +426,9 @@ impl FrameHost for WindowFrame<'_> {
         let only_loops = only_loops && false;
         self.state.only_loops = only_loops;
         // Only a timer woke the resting window: build the frame first, and take no drawable
-        // when it draws what's on screen.
-        let quiet = l.timer_frame.take_quiet() && !hidden && !live_resize && l.presented.is_some()
+        // when it draws what's on screen. Off macOS, whose display link paces input frames, a
+        // frame input or an update asked for does the same (`ON_DEMAND`).
+        let quiet = (l.timer_frame.take_quiet() || ON_DEMAND) && !hidden && !live_resize && l.presented.is_some()
             && !self.host.app.compositor_draws_own()
             && self.host.trace.is_none() && self.host.args.trace.is_none()
             && self.host.app.rt().live_visible()
