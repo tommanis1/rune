@@ -655,6 +655,7 @@ impl Measurement<'_> {
                     path_ids: &mut *self.path_ids,
                     next_id: &mut *self.next_id,
                     foreground: self.defaults.foreground,
+                    selection: self.defaults.selection,
                     missed_virtual_memo: false,
                 };
                 let (root_id, _) = flatten_with_buf(root, None, &mut path_buf, 0, crate::tok::motion::DEFAULT, RowLayout::Free, true, &mut taffy, &mut nodes, scale, &mut memo_ctx);

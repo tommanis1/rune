@@ -196,6 +196,7 @@ struct EmitCtx<'a> {
     path_ids: &'a mut HashMap<String, NodeId>,
     next_id: &'a mut u64,
     foreground: Option<Color>,
+    selection: Option<Color>,
     scale: f32,
     virtuals: &'a HashMap<String, crate::el::virtual_list::VirtualList>,
     on_spine: &'a [bool],
@@ -273,6 +274,7 @@ impl EmitCtx<'_> {
             path_ids: &mut *self.path_ids,
             next_id: &mut *self.next_id,
             foreground: self.foreground,
+            selection: self.selection,
             missed_virtual_memo: false,
         };
         let res = flatten_with_buf(el, Some(parent_idx), &mut self.path_buf, pos, motion, in_row, parent_row, &mut self.taffy, &mut self.nodes, self.scale, &mut memo_ctx);
@@ -720,6 +722,7 @@ impl Measurement<'_> {
             path_ids: self.path_ids,
             next_id: self.next_id,
             foreground: self.defaults.foreground,
+            selection: self.defaults.selection,
             scale,
             virtuals: self.virtuals,
             on_spine: &on_spine,

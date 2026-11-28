@@ -298,6 +298,19 @@ fn take_foreground(
     }
 }
 
+/// Selectable text or a text field without its own selection highlight takes the window's
+/// (`Cx::selection_color`): a page's text once `apply_page` made it selectable, and a field over
+/// the foreground's (`take_foreground`).
+fn take_selection(text: &mut Option<crate::cold::SharedBox<TextSpec>>, input: Option<&mut InputSpec>, selection: Option<Color>) {
+    let Some(c) = selection else { return };
+    if let Some(t) = text && t.selectable && t.cold.selection == crate::el::DEFAULT_SELECTION {
+        t.cold.selection = c;
+    }
+    if let Some(i) = input && !i.selection_inked {
+        i.selection = c;
+    }
+}
+
 /// The `El::hover_motion_within` pair a node goes by: its own, else its anchor's, else its
 /// parent's.
 #[inline(always)]
@@ -699,7 +712,7 @@ fn flatten_node<E: FlattenEl>(
     let record_built = parent_sx.is_none().then(|| {
         let built = el_ref.memo_built().filter(|b| b.reusable && memo_reuse::same_root_el(el_ref, b, false))
             .or_else(|| el_ref.cold.expanded_memo.as_ref().filter(|b| b.reusable && memo_reuse::same_root_el(el_ref, b, true)))?;
-        let (inherited, hover_within) = memo_reuse::inherited_for(parent, nodes, motion, in_row, scale, memo_ctx.foreground);
+        let (inherited, hover_within) = memo_reuse::inherited_for(parent, nodes, motion, in_row, scale, memo_ctx.foreground, memo_ctx.selection);
         Some((built.id, inherited, hover_within))
     }).flatten();
     let prev_len = path_buf.len();
@@ -807,6 +820,7 @@ fn flatten_node<E: FlattenEl>(
     let (key, mut handlers, mut text, vis, cold, style, children) = el.finish(s);
     if input.is_none() { crate::el::apply_page(&mut text, page); }
     if selection_off { crate::el::apply_selection_off(&mut text, &mut handlers); }
+    take_selection(&mut text, input.as_deref_mut(), memo_ctx.selection);
     let extra_children = if let Some(bind) = on_path {
         let mut patch = crate::el::PathBind::default();
         bind(&path, &mut patch);

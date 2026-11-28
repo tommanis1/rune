@@ -20,6 +20,8 @@ impl Default for Env {
 pub(crate) struct ViewDefaults {
     /// [`Cx::foreground`].
     pub(crate) foreground: Option<Color>,
+    /// [`Cx::selection_color`].
+    pub(crate) selection: Option<Color>,
     /// [`Cx::focus_ring`].
     pub(crate) focus_ring: Option<crate::el::Outline>,
     /// [`Cx::help_look`].
@@ -165,6 +167,7 @@ impl CxCore {
     pub(crate) fn renderer_kind(&self) -> crate::RendererKind { self.renderer_kind }
     pub(crate) fn caption_color(&mut self, color: Color) { self.caption_color = Some(color); }
     pub(crate) fn foreground(&mut self, color: Color) { self.defaults.foreground = Some(color); }
+    pub(crate) fn selection_color(&mut self, color: Color) { self.defaults.selection = Some(color); }
     pub(crate) fn focus_ring(&mut self, width: f32, offset: f32, color: Color) {
         self.defaults.focus_ring = Some(crate::el::Outline { width, offset, color });
     }
@@ -533,6 +536,14 @@ impl<S> Cx<S> {
     /// whose text takes it rebuilds when it changes.
     #[inline(always)]
     pub fn foreground(&mut self, color: Color) { self.core.foreground(color); }
+    /// The selection highlight of the window's [`El::selectable`](crate::El::selectable) texts
+    /// and text fields that don't set their own ([`El::selection_color`](crate::El::selection_color)),
+    /// a page's texts ([`El::select_texts`](crate::El::select_texts)) among them, so one
+    /// selection across a page draws in one colour (a kit's, `Kit::selection`). A field takes it
+    /// over the foreground's 20%. Set it on every run of the view; a `memo` whose text takes it
+    /// rebuilds when it changes.
+    #[inline(always)]
+    pub fn selection_color(&mut self, color: Color) { self.core.selection_color(color); }
     /// The keyboard focus ring a focusable element draws when it doesn't set its own
     /// ([`El::focus_ring`](crate::El::focus_ring)), in place of AppKit's: `width` points wide,
     /// `offset` points outside its border box, following its corner radii, e.g. `2.0, 2.5` for
