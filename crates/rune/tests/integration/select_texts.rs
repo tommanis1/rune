@@ -146,8 +146,11 @@ fn a_band_that_moves_the_window_keeps_its_words_for_the_move() {
         let (x, y) = support::centre(&find(rt, key));
         rt.pointer_move(x, y);
         rt.pointer_down(x, y);
-        let action = rt.take_titlebar_action();
-        rt.pointer_up(x, y);
+        // the hand moves on to the start of what it pressed, as a window is moved: Linux starts the move only once the
+        // held pointer has gone past GTK's drag threshold
+        let start = find(rt, key).rect[0];
+        let action = rt.take_titlebar_action().or_else(|| { rt.pointer_move(start, y); rt.take_titlebar_action() });
+        rt.pointer_up(start, y);
         support::tick(rt);
         action
     };
