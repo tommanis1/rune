@@ -66,6 +66,11 @@ impl RadioItem {
     }
 
     pub fn build(self, k: &Kit) -> El {
+        // a control's words aren't text a page selects (`El::select_texts`)
+        self.control(k).select_texts(false)
+    }
+
+    fn control(self, k: &Kit) -> El {
         let c = &k.c;
         let disabled = self.state == State::Disabled;
         let hover = self.state == State::Hover;

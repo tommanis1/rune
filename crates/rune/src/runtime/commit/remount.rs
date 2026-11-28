@@ -31,6 +31,7 @@ struct ListPlan {
     list_group: Option<String>,
     inert: bool,
     selection_off: bool,
+    page: crate::el::TextPage,
     quiet: Vec<bool>,
     built_rows: Vec<(usize, El)>,
 }
@@ -474,6 +475,7 @@ impl Measurement<'_> {
             let list_group = v.selection.scope.group_path.clone();
             let inert = v.selection.scope.inert;
             let selection_off = v.selection.scope.selection_off;
+            let page = v.selection.scope.page;
             // Cleared in place: a later plan that falls back keeps this list's buffers too.
             v.selection.pins.clear_texts();
             let rows = v.selection.pins.source().and_then(|s| s.rebuild())
@@ -509,6 +511,7 @@ impl Measurement<'_> {
                 list_group,
                 inert,
                 selection_off,
+                page,
                 quiet: Vec::new(),
                 built_rows: Vec::new(),
             }));
@@ -604,6 +607,7 @@ impl Measurement<'_> {
                                 plan.list_group.as_deref(),
                                 plan.inert,
                                 plan.selection_off,
+                                plan.page,
                             );
                         }
                     }
@@ -621,6 +625,7 @@ impl Measurement<'_> {
                             plan.list_group.as_deref(),
                             plan.inert,
                             plan.selection_off,
+                            plan.page,
                         );
                     }
                     for (pos, row_i) in plan.range.clone().enumerate() {

@@ -787,6 +787,9 @@ fn flatten_node<E: FlattenEl>(
     let time_scale = el_r.cold.time_scale;
     let option_as_alt = el_r.cold.option_as_alt;
     let window_drag = el_r.window_drag_mode();
+    let parent_page = parent.map_or(crate::el::TextPage::None, |p| nodes[p].page);
+    let selection_group = parent_page.groups(el_r);
+    let page = parent_page.inside(el_r);
     let virtual_list = el_r.cold.virtual_estimate.is_some();
     let virtual_items = el_r.cold.virtual_items.is_some();
     let mut focus = el_r.cold.focus.clone();
@@ -802,6 +805,7 @@ fn flatten_node<E: FlattenEl>(
         0
     };
     let (key, mut handlers, mut text, vis, cold, style, children) = el.finish(s);
+    if input.is_none() { crate::el::apply_page(&mut text, page); }
     if selection_off { crate::el::apply_selection_off(&mut text, &mut handlers); }
     let extra_children = if let Some(bind) = on_path {
         let mut patch = crate::el::PathBind::default();
@@ -834,7 +838,8 @@ fn flatten_node<E: FlattenEl>(
         virtual_mount: flags.has(ElFlags::VIRTUAL_MOUNT),
         virtual_list,
         virtual_items,
-        selection_group: flags.has(ElFlags::SELECTION_GROUP),
+        selection_group,
+        page,
         window_drag,
         ime_cursor: flags.has(ElFlags::IME_CURSOR),
         ime_option_as_alt: option_as_alt,

@@ -316,9 +316,9 @@ fn an_off_row_collects_only_the_texts_it_opts_back_in() {
         .child(text("body").key("body").selectable(true))
         .child(col().selection_enabled(true).child(text("id").key("id").selectable(true)));
     let (mut texts, mut providers) = (Vec::new(), Vec::new());
-    collect_virtual_row_selection(&row, "/list", "r0", 0, None, false, true, &mut texts, &mut providers);
+    collect_virtual_row_selection(&row, "/list", "r0", 0, None, false, true, crate::el::TextPage::None, &mut texts, &mut providers);
     assert_eq!(texts.iter().map(|t| t.key.as_deref()).collect::<Vec<_>>(), [Some("id")]);
     texts.clear();
-    collect_virtual_row_selection(&row, "/list", "r0", 0, None, false, false, &mut texts, &mut providers);
+    collect_virtual_row_selection(&row, "/list", "r0", 0, None, false, false, crate::el::TextPage::None, &mut texts, &mut providers);
     assert_eq!(texts.iter().map(|t| t.key.as_deref()).collect::<Vec<_>>(), [Some("body"), Some("id")]);
 }

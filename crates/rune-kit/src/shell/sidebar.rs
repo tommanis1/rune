@@ -603,6 +603,11 @@ impl SidebarRow {
     }
 
     pub fn build(self, k: &Kit) -> El {
+        // a control's words aren't text a page selects (`El::select_texts`)
+        self.control(k).select_texts(false)
+    }
+
+    fn control(self, k: &Kit) -> El {
         let c = &k.c;
         let renaming = self.rename.is_some();
         let (ink, glyph) = if self.selected { (c.text_base, c.icon_base) } else { (c.text_muted, c.icon_muted) };

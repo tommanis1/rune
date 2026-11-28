@@ -323,6 +323,11 @@ impl Button {
     }
 
     pub fn build(self, k: &Kit) -> El {
+        // a control's words aren't text a page selects (`El::select_texts`)
+        self.control(k).select_texts(false)
+    }
+
+    fn control(self, k: &Kit) -> El {
         #[allow(deprecated)]
         let (h, px, radius, icon_size, gap, control) = match self.size {
             Size::Legacy(ButtonSize::Small) => (24.0, 9.0, k.radius.sm, 16.0, 6.0, None),
@@ -492,6 +497,11 @@ impl IconButton {
     }
 
     pub fn build(self, k: &Kit) -> El {
+        // a control's words aren't text a page selects (`El::select_texts`)
+        self.control(k).select_texts(false)
+    }
+
+    fn control(self, k: &Kit) -> El {
         #[allow(deprecated)]
         let size = match self.size {
             Size::Legacy(ButtonSize::Small) => ControlSize::Small,

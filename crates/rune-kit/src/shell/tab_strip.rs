@@ -487,7 +487,8 @@ impl<'a, S: 'static> TabStrip<'a, S> {
 
     /// The strip. A torn-out tab stays inside the strip's clip; [`Self::build_layered`] lifts it out.
     pub fn build(self, k: &Kit) -> El {
-        self.core.assemble(k, None, &self.handlers)
+        // a tab's words aren't text a page selects (`El::select_texts`)
+        self.core.assemble(k, None, &self.handlers).select_texts(false)
     }
 
     /// The strip, with a torn-out tab floating over the window in `layer`, which the view mounts

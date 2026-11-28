@@ -714,6 +714,9 @@ impl RuntimeCore {
         {
             return edge.cursor();
         }
+        // a page's text (`El::select_texts`) has no cursor of its own: the I-beam where nothing
+        // around it sets one, a row's pointer where its presses go to the row
+        let text = self.is_selectable(i);
         loop {
             if let Some(c) = self.tree.nodes[i].handlers.cursor
                 && !(self.tree.nodes[i].text.as_ref().is_some_and(|t| t.flags.has(crate::el::TextFlags::SELECTABLE_CURSOR))
@@ -731,7 +734,9 @@ impl RuntimeCore {
                     return pc;
                 }
             }
-            let Some(parent) = self.tree.nodes[i].parent else { return crate::el::Cursor::Default };
+            let Some(parent) = self.tree.nodes[i].parent else {
+                return if text { crate::el::Cursor::Text } else { crate::el::Cursor::Default };
+            };
             i = parent;
         }
     }

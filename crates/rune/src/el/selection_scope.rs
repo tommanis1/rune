@@ -35,6 +35,72 @@ impl El {
         self.cold_mut().selection_enabled = Some(on);
         self
     }
+
+    /// Makes this element a page, as a web page is: every text inside it is [`El::selectable`]
+    /// without saying so, and they all select as one [`El::selection_group`], taking in the
+    /// groups inside it, so a drag from one text crosses into any other (a heading, a table cell,
+    /// another message) and Cmd+C copies what it crossed. `false` leaves the texts inside this
+    /// element as they say, for a control whose label isn't read as text (a button, a tab): kit's
+    /// controls say it, and a [`El::window_drag`] band says it unless it says otherwise, so a
+    /// press on a toolbar's title still moves the window. A text's own `selectable(true)` always
+    /// selects; links still open, rows keep their presses, and a page's text shows the I-beam
+    /// only where no element around it sets a cursor. Text fields and secure text are never
+    /// touched, and an [`El::selection_enabled`]`(false)` subtree stays off.
+    ///
+    /// ```ignore
+    /// col().select_texts(true).child(sidebar).child(main) // the whole window reads as a page
+    /// ```
+    pub fn select_texts(mut self, on: bool) -> Self {
+        self.cold_mut().select_texts = Some(on);
+        self
+    }
+
+    /// This element's own say on the page it is in ([`El::select_texts`]): what it said, else
+    /// `false` for a [`El::window_drag`] band, whose words are where a press moves the window.
+    fn page_say(&self) -> Option<bool> {
+        self.cold.select_texts.or((self.window_drag_mode() == WindowDrag::Drag).then_some(false))
+    }
+}
+
+/// Where an element stands toward a page ([`El::select_texts`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(crate) enum TextPage {
+    /// In no page.
+    #[default]
+    None,
+    /// In a page, and its texts select by it.
+    Selects,
+    /// In a page, with its texts left as they say (`select_texts(false)`: a control's words).
+    Leaves,
+}
+
+impl TextPage {
+    /// The page `el` is in when this is its parent's: its own say first.
+    pub(crate) fn inside(self, el: &El) -> TextPage {
+        match (el.page_say(), self) {
+            (Some(true), _) => TextPage::Selects,
+            (Some(false), TextPage::None) => TextPage::None,
+            (Some(false), _) => TextPage::Leaves,
+            (None, page) => page,
+        }
+    }
+
+    /// Whether `el`, under its parent's page `self`, is a selection group: an
+    /// [`El::selection_group`] or a page, each in no page; a page takes in the groups and pages
+    /// inside it.
+    pub(crate) fn groups(self, el: &El) -> bool {
+        (el.page_say() == Some(true) || el.flags.has(ElFlags::SELECTION_GROUP)) && self == TextPage::None
+    }
+}
+
+/// Makes `text` selectable in a page whose texts select ([`El::select_texts`]), as
+/// [`El::selectable`]`(true)` does but with no I-beam of its own: `Runtime::cursor` shows one
+/// where no element around it sets a cursor. Secure text is never touched; the caller leaves a
+/// text field's out.
+pub(crate) fn apply_page(text: &mut Option<crate::cold::SharedBox<TextSpec>>, page: TextPage) {
+    if page == TextPage::Selects && let Some(t) = text && !t.selectable && !t.redacted {
+        t.selectable = true;
+    }
 }
 
 /// Whether an element with `own` ([`El::selection_enabled`]) under a parent with `parent_off`

@@ -190,8 +190,11 @@ pub(crate) struct Node {
     pub(super) virtual_list: bool,
     /// Built from `El::virtual_items`.
     pub(super) virtual_items: bool,
-    /// `El::selection_group`.
+    /// `El::selection_group`, or a page (`El::select_texts(true)`) that is in no page; inside a
+    /// page, a group is the page's.
     pub(super) selection_group: bool,
+    /// The page it is in (`El::select_texts`), its own say or an element's around it.
+    pub(super) page: crate::el::TextPage,
     pub(super) window_drag: crate::el::WindowDrag,
     pub(super) ime_cursor: bool,
     /// `El::ime_option_as_alt` / `El::ime_option_as_alt_mode`.
@@ -279,6 +282,7 @@ impl Node {
             virtual_list: false,
             virtual_items: false,
             selection_group: false,
+            page: old.page,
             window_drag: crate::el::WindowDrag::None,
             ime_cursor: false,
             ime_option_as_alt: crate::OptionAsAlt::None,

@@ -38,6 +38,8 @@ pub fn anchored(k: &Kit, content: El, anchor_key: &str, placement: Placement, ga
         .instant_changes()
         .motion_intent(rune::MotionIntent::CUT)
         .token_motion(k.motion.overlay)
+        // a menu's items are controls, not text a page selects (`El::select_texts`)
+        .select_texts(false)
 }
 
 /// Anchors `content` with [`El::anchored_fit`](rune::El::anchored_fit) on all four sides so

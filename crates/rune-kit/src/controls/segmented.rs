@@ -278,6 +278,11 @@ impl SegmentedControl {
     }
 
     pub fn build(self, k: &Kit) -> El {
+        // a control's words aren't text a page selects (`El::select_texts`)
+        self.control(k).select_texts(false)
+    }
+
+    fn control(self, k: &Kit) -> El {
         let c = &k.c;
         let m = k.segmented_metrics();
         let (height, radius, padding_x) = (m.height, m.radius, m.padding_x);

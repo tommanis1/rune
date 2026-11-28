@@ -19,6 +19,8 @@ pub(crate) struct InheritedFlatten {
     pub(in crate::runtime) scale_bits: u32,
     /// The window's foreground (`Cx::foreground`), which a memo's uncoloured text took.
     pub(in crate::runtime) foreground: Option<Color>,
+    /// The parent's page (`El::select_texts`), which a memo's texts and groups took.
+    pub(in crate::runtime) page: crate::el::TextPage,
 }
 
 pub(crate) struct FlattenedMemo {
@@ -235,7 +237,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold) -> bool {
     let crate::el::ElCold {
         focus, looping, loop_times, trace_name, trace_namespace, role, label, live, above, above_boundary, motion, frame_motion, opacity_motion, lead,
         animated_changes, option_as_alt, window_resize, transition, transition_motion, enter_in_instant, matched, matched_motion, scroll, scroll_axes, sticky, scroll_edges, growth, virtual_estimate, virtual_rows,
-        virtual_rows_version, virtual_rows_append_only, virtual_overscan, virtual_items, glide, input, time_scale, help, help_cut, help_side, help_open, material, aspect_fit, list_disc, a11y, selection_enabled, wheel_scrolls, on_path, data,
+        virtual_rows_version, virtual_rows_append_only, virtual_overscan, virtual_items, glide, input, time_scale, help, help_cut, help_side, help_open, material, aspect_fit, list_disc, a11y, selection_enabled, select_texts, wheel_scrolls, on_path, data,
         expanded_memo: _,
         #[cfg(debug_assertions)]
         scroll_source: _,
@@ -293,6 +295,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold) -> bool {
         && a.aspect_fit == *aspect_fit
         && a.a11y == *a11y
         && a.selection_enabled == *selection_enabled
+        && a.select_texts == *select_texts
         && a.wheel_scrolls == *wheel_scrolls
         && opt_rc_eq(&a.on_path, on_path)
         && a.data.len() == data.len()
@@ -548,6 +551,7 @@ pub(in crate::runtime) fn inherited_for(
             trace_namespace,
             scale_bits: scale.to_bits(),
             foreground,
+            page: parent.map_or(crate::el::TextPage::None, |p| nodes[p].page),
         },
         hover_within,
     )

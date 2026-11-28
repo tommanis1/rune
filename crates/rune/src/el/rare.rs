@@ -119,6 +119,9 @@ pub(crate) struct ElCold {
     /// `El::selection_enabled`: `Some(false)` turns off the selectable texts in this subtree,
     /// `Some(true)` turns them back on under an ancestor's `false`; `None` inherits.
     pub(crate) selection_enabled: Option<bool>,
+    /// `El::select_texts`: `Some(true)` a page whose texts all select as one, `Some(false)` texts
+    /// a page leaves alone, `None` as the element around it.
+    pub(crate) select_texts: Option<bool>,
     #[cfg(debug_assertions)]
     pub(crate) scroll_source: Option<&'static std::panic::Location<'static>>,
     #[cfg(debug_assertions)]
@@ -180,6 +183,7 @@ impl Empty for ElCold {
         a11y: A11y::EMPTY,
         data: Vec::new(),
         selection_enabled: None,
+        select_texts: None,
         #[cfg(debug_assertions)]
         scroll_source: None,
         #[cfg(debug_assertions)]
