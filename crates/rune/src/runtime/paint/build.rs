@@ -610,8 +610,9 @@ impl RuntimeCore {
                 visible
             };
             let painted = !skip_paint && effective_opacity > 0.001 && o > 0.001 && paint_visible;
+            // cut to every clip above it: inside a layer `clip` is the layer's own, the ancestors' in `hit_clip`
             if let Some(web) = &n.web && effective_opacity > 0.001 && o > 0.001 && !self.subtree_exiting(i)
-                && let Some(rect) = crate::web_surface::visible(r, clip) {
+                && let Some(rect) = crate::web_surface::visible(r, intersect(hit_clip, clip)) {
                 self.webs.push(crate::web_surface::WebDraw { surface: web.clone(), rect });
             }
             debug_assert!(!pinh.anchor_hidden(), "anchored overlay {:?} reached paint without a resolved anchor", n.path);
