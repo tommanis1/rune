@@ -149,6 +149,11 @@ impl Renderer {
         out
     }
 
+    /// `map`'s pairs, for [`El::source_map`] on a selectable text (none when it isn't).
+    pub(in crate::markdown) fn source_pairs(&self, map: Option<&SpanMap>) -> Option<Vec<(Range<usize>, Range<usize>)>> {
+        map.filter(|_| self.selectable).map(|m| m.0.clone())
+    }
+
     /// `e`, a text, selectable when the markdown is (after its links, so it shows the I-beam).
     pub(in crate::markdown) fn select(&self, e: El) -> El {
         if self.selectable { e.selectable(true).selection_color(self.s.selection) } else { e }
@@ -163,6 +168,7 @@ impl Renderer {
             }
         }
         e = e.text_highlights(self.text_highlights_for(&inl.text, map));
+        if let Some(m) = self.source_pairs(map) { e = e.source_map(m); }
         let e = self.select(self.wire_link(self.link_icons(e, inl), inl));
         if !self.selectable { return e; }
         inl.spans.iter().filter(|s| matches!(s.2, Style::CodePad)).fold(e, |e, s| e.uncopied(s.0..s.1))

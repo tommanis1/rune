@@ -257,9 +257,11 @@ const PLAIN_TEXT: [&str; 4] = ["text", "txt", "plain", "plaintext"];
 /// tabs in a monospace `style` to four-column stops itself; in any other family it draws a tab
 /// as one space, so each tab is padded with uncopied spaces to the next stop: lines line up and a
 /// copy still gets the tab.
-fn tabbed(code: &str, mut spans: Vec<Span>, mut highlights: Vec<TextHighlight>, style: TextStyle) -> El {
+/// `map`, when given, is the source map of `code` (see [`El::source_map`]), shifted with it.
+fn tabbed(code: &str, mut spans: Vec<Span>, mut highlights: Vec<TextHighlight>, style: TextStyle, map: Option<Vec<(Range<usize>, Range<usize>)>>) -> El {
     if !code.contains('\t') || matches!(style.family, Family::Mono | Family::SystemMono) {
-        return rich(code.to_owned(), spans).text_highlights(highlights);
+        let el = rich(code.to_owned(), spans).text_highlights(highlights);
+        return match map { Some(m) => el.source_map(m), None => el };
     }
     let mut shown = String::with_capacity(code.len() + code.len() / 8);
     // (source byte, shown byte, pad, padding so far including this tab's)
@@ -289,7 +291,29 @@ fn tabbed(code: &str, mut spans: Vec<Span>, mut highlights: Vec<TextHighlight>, 
         let r = hl.range();
         *hl = hl.clone().with_range(shift(r.start as u32) as usize..shift(r.end as u32) as usize);
     }
-    tabs.iter().fold(rich(shown, spans).text_highlights(highlights), |el, t| el.uncopied(t.1 + 1..t.1 + 1 + t.2))
+    let el = tabs.iter().fold(rich(shown, spans).text_highlights(highlights), |el, t| el.uncopied(t.1 + 1..t.1 + 1 + t.2));
+    match map {
+        // A tab's padding maps to nothing: each piece shifts as a whole, so it never spans one.
+        Some(m) => el.source_map(m.into_iter().map(|(src, out)| {
+            let end = shift(out.end as u32 - 1) as usize + 1;
+            (src, shift(out.start as u32) as usize..end)
+        }).collect::<Vec<_>>()),
+        None => el,
+    }
+}
+
+/// The source pairs of `map` (see [`El::source_map`]) for the part `start..end` of the text they
+/// map, in that part's bytes. Only a piece on the part: one past it has `b` before `out.start`,
+/// and `b - out.start` would pass below zero (a CRLF block's second line).
+fn part_map(map: Vec<(Range<usize>, Range<usize>)>, start: usize, end: usize) -> Vec<(Range<usize>, Range<usize>)> {
+    map.into_iter().filter_map(|(src, out)| {
+        let (a, b) = (out.start.max(start), out.end.min(end));
+        (a < b).then(|| {
+            // a piece wider than the part (an entity, say) keeps its whole source
+            let src = if src.len() == out.len() { src.start + (a - out.start)..src.start + (b - out.start) } else { src };
+            (src, a - start..b - start)
+        })
+    }).collect()
 }
 
 impl Renderer {
@@ -315,7 +339,7 @@ impl Renderer {
             None => (s.code_block_fill, s.code_block_border, s.code_text.unwrap_or(s.text)),
         };
         let spans = if shell.is_some() { Vec::new() } else { self.syntax_spans(code, source) };
-        let body = tabbed(code, spans, highlights, s.code_block).font(s.code_block).color(ink).by_line();
+        let body = tabbed(code, spans, highlights, s.code_block, self.source_pairs(map)).font(s.code_block).color(ink).by_line();
         // Under `scroll_wide`, unwrapped code sits inside `scroll_x()` with unconstrained width
         // (`max_width = None`), so `wrap_anywhere().wrap_greedy()` has zero effect while unwrapped
         // and keeps `shape_key`/`style_key` identical across wrap toggles so already-shaped lines
@@ -383,6 +407,7 @@ impl Renderer {
                     (a < b).then(|| h.clone().with_range((a - line_start)..(b - line_start)))
                 })
                 .collect();
+            let line_map = self.source_pairs(map).map(|m| part_map(m, line_start, line_end));
             line_start = line_end + 1;
             let line = line.strip_suffix('\r').unwrap_or(line);
             let header = ["@@", "diff ", "index ", "--- ", "+++ "].iter().any(|p| line.starts_with(p));
@@ -393,7 +418,7 @@ impl Renderer {
                 _ => (None, s.text),
             };
             let shown = if line.is_empty() { " " } else { line };
-            let mut line_text = tabbed(shown, Vec::new(), line_hl, s.code_block).font(s.code_block).color(color).wrap();
+            let mut line_text = tabbed(shown, Vec::new(), line_hl, s.code_block, line_map).font(s.code_block).color(color).wrap();
             if self.wrap_anywhere {
                 line_text = line_text.wrap_anywhere();
             }
@@ -505,7 +530,8 @@ impl Renderer {
                 })
                 .collect();
             let is_last = end >= full.len();
-            let mut chunk_text = tabbed(slice, Vec::new(), chunk_hl, s.code_block).font(s.code_block).color(ink).wrap();
+            let chunk_map = self.source_pairs(Some(map)).map(|m| part_map(m, start, end));
+            let mut chunk_text = tabbed(slice, Vec::new(), chunk_hl, s.code_block, chunk_map).font(s.code_block).color(ink).wrap();
             if self.wrap_anywhere {
                 chunk_text = chunk_text.wrap_anywhere();
             }
