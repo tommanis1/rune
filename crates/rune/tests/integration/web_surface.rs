@@ -4,7 +4,7 @@
 //! views (views.rs: made hidden, moved to a new page, closed when not drawn, a close kept while drawn) runs on Windows
 //! only and is not tested here.
 use rune::web_surface::{close, loopback, warm, warm_waiting};
-use rune::{Cx, El, Env, Runtime, ScrollSpec, WebSurface, col, el};
+use rune::{Cx, El, Env, Runtime, ScrollSpec, WebSurface, col, el, text};
 
 #[test]
 fn only_pages_on_127_0_0_1_load() {
@@ -45,6 +45,21 @@ fn a_web_surface_half_out_of_its_clipping_parent_is_cut_to_it() {
     let mut rt = Runtime::new((), |_: &(), _: &mut Cx<()>| col().child(col().w(300.0).h(100.0).clip_rounded(0.0).child(page("code", 300.0, 400.0))), (300.0, 300.0), Env::new(false, 1.0));
     rt.frame(0.016);
     assert_eq!(drawn(&rt), [("code".to_string(), [0.0, 0.0, 300.0, 100.0])]);
+}
+
+/// A frame that copies an unchanged branch from the last paint, as a build without debug assertions does (a debug
+/// build paints it again and checks the copy), still gives the web view in that branch.
+#[test]
+fn a_web_surface_in_a_branch_the_next_frame_keeps_from_the_last_is_still_drawn() {
+    let view = |n: &u32, _: &mut Cx<u32>| col().child(text(n.to_string())).child(col().child(page("code", 200.0, 100.0)));
+    let mut rt = Runtime::new(0, view, (400.0, 300.0), Env::new(false, 1.0));
+    rt.frame(0.016);
+    let first = drawn(&rt);
+    assert_eq!(first.len(), 1, "drawn");
+    rt.state = 1;
+    rt.invalidate();
+    rt.frame(0.032);
+    assert_eq!(drawn(&rt), first, "drawn again when only the text beside it changed");
 }
 
 #[test]

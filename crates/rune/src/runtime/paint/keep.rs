@@ -768,7 +768,7 @@ fn own_key(rt: &RuntimeCore, i: usize) -> u64 {
 /// or a scene value.
 fn static_ok(n: &Node) -> bool {
     n.input.is_none() && !n.ime_cursor && n.scroll.is_none() && n.looping.is_none() && n.live.is_empty()
-        && n.vis.surface.is_none() && n.material.is_none() && !n.vis_flags.cache() && !n.vis_flags.raise()
+        && n.vis.surface.is_none() && n.web.is_none() && n.material.is_none() && !n.vis_flags.cache() && !n.vis_flags.raise()
         && n.vis.backdrop_blur <= 0.0 && n.vis.effect.is_none() && n.vis.pixels.is_none() && n.vis.web_image.is_none()
         && n.sticky.is_none() && n.above.is_none() && n.matched.is_none()
         && !n.cold.get().is_some_and(|c| c.help_open)
