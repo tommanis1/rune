@@ -41,7 +41,8 @@ fn each_drawn_web_surface_gives_its_rect_and_one_gone_gives_none() {
 
 #[test]
 fn a_web_surface_half_out_of_its_clipping_parent_is_cut_to_it() {
-    let mut rt = Runtime::new((), |_: &(), _: &mut Cx<()>| col().w(300.0).h(100.0).clip_rounded(0.0).child(page("code", 300.0, 400.0)), (300.0, 300.0), Env::new(false, 1.0));
+    // the clipping parent inside the root, which takes the window's size whatever its own
+    let mut rt = Runtime::new((), |_: &(), _: &mut Cx<()>| col().child(col().w(300.0).h(100.0).clip_rounded(0.0).child(page("code", 300.0, 400.0))), (300.0, 300.0), Env::new(false, 1.0));
     rt.frame(0.016);
     assert_eq!(drawn(&rt), [("code".to_string(), [0.0, 0.0, 300.0, 100.0])]);
 }
