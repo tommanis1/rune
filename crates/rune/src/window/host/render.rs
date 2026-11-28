@@ -413,7 +413,7 @@ pub(super) fn submit_and_present_window(
         view,
         #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
         mut encoder,
-        #[cfg(any(target_os = "windows", feature = "frame-profile"))]
+        #[cfg(any(target_os = "windows", target_os = "linux", feature = "frame-profile"))]
         present_rect,
         ..
     } = prepared;
