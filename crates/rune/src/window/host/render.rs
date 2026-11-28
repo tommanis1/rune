@@ -519,6 +519,8 @@ pub(super) fn submit_and_present_window(
     };
     #[cfg(not(any(target_os = "macos", all(target_os = "windows", feature = "windows-system-material"))))]
     gpu.queue.present(frame);
+    #[cfg(all(target_os = "windows", feature = "web"))]
+    l.native.webs.update(&l.window, &host.app.rt().webs);
     present_stage.end();
     // `frame` has been consumed by `queue.present`: mark released before any post-present polls.
     host.note_frame_texture_released();

@@ -421,6 +421,8 @@ runtime_core_fields! {
     pub(crate) kbd: focus_machine::KeyboardState,
 
     pub surfaces: Vec<crate::native_surface::SurfaceDraw>,
+    /// `El::web_surface` elements drawn this frame, each with its visible rect.
+    pub(crate) webs: Vec<crate::web_surface::WebDraw>,
     /// RGBA images elements show (`El::pixels`), uploaded by the renderer.
     pub images: crate::pixels::ImageAtlas,
     pub text: TextSystem,

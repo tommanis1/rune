@@ -46,6 +46,7 @@ pub mod taskbar;
 pub mod text;
 pub mod tooling;
 pub mod tray;
+pub mod web_surface;
 
 pub(crate) use input::cursor;
 #[cfg(not(target_arch = "wasm32"))]
@@ -449,6 +450,7 @@ pub use shortcuts::modifier_keycaps;
 pub use system_material::MAX_NATIVE_MATERIALS;
 pub use system_material::MaterialDraw;
 pub use system_material::MaterialFrame;
+pub use web_surface::WebSurface;
 pub use system_material::MaterialParams;
 pub use system_material::SystemMaterial;
 pub use taskbar::Taskbar;

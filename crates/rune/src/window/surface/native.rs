@@ -127,6 +127,9 @@ pub(in crate::window) struct Native {
     pub(in crate::window) video_layers: crate::window::win32::video_layer::VideoLayers,
     /// Revokes the window's OLE drop target and prunes its registry entry when the window goes.
     pub(in crate::window) drop_target: Option<crate::platform::win32::drop_target::DropTarget>,
+    /// `El::web_surface` views over the drawable.
+    #[cfg(feature = "web")]
+    pub(in crate::window) webs: crate::web_surface::views::Views,
     /// Cached DWM system backdrop state for this live `HWND` (`platform::win32::backdrop`).
     pub(in crate::window) backdrop: crate::platform::win32::backdrop::BackdropTracker,
     /// Last observed maximized state, so maximize/unmaximize transitions re-apply an active DWM

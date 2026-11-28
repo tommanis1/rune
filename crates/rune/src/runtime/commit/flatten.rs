@@ -350,7 +350,7 @@ fn needs_node_cold(c: &crate::el::ElCold, meta: &ColdMeta) -> bool {
         || c.above.is_some() || c.above_boundary.is_some() || c.growth.is_some() || c.sticky.is_some()
         || c.trace_name.is_some() || c.looping.is_some() || c.loop_times.is_some() || c.frame_motion.is_some() || c.opacity_motion.is_some()
         || c.transition_motion.is_some() || c.enter_in_instant || c.matched_motion.is_some()
-        || c.lead.is_some() || c.glide.is_some() || c.material.is_some()
+        || c.lead.is_some() || c.glide.is_some() || c.material.is_some() || c.web.is_some()
         || c.help_cut || c.help_side.is_some() || c.help_open || !c.data.is_empty()
         || c.scroll_axes != crate::el::ScrollAxes::Y
         || c.scroll_edges != crate::el::ScrollEdges::default()
@@ -368,7 +368,7 @@ fn node_cold_meta_only(meta: ColdMeta) -> NodeCold {
         transition: None, transition_motion: None, enter_in_instant: false, matched: None, matched_motion: None, above: None, above_boundary: None, resolved_anchor: None, scroll: None, scroll_axes: crate::el::ScrollAxes::Y,
         scroll_edges: crate::el::ScrollEdges::default(), wheel_scrolls: None, sticky: None, growth: None, glide: None,
         a11y: crate::el::A11y::EMPTY, pixel_aspect: meta.pixel_aspect, aspect_fit: meta.aspect_fit,
-        material: None, help: None, help_cut: false, help_side: None, help_open: false, data: Vec::new(),
+        material: None, web: None, help: None, help_cut: false, help_side: None, help_open: false, data: Vec::new(),
         #[cfg(debug_assertions)]
         scroll_source: None,
     }
@@ -493,7 +493,7 @@ macro_rules! node_cold_from {
             wheel_scrolls: take_field!($mode, $c.wheel_scrolls),
             sticky: take_field!($mode, $c.sticky), growth: take_field!($mode, $c.growth),
             glide: $c.glide, a11y: take_field!($mode, $c.a11y),
-            pixel_aspect: $m.pixel_aspect, aspect_fit: $m.aspect_fit, material: $c.material,
+            pixel_aspect: $m.pixel_aspect, aspect_fit: $m.aspect_fit, material: $c.material, web: take_field!($mode, $c.web),
             help: take_field!($mode, $c.help), help_cut: $c.help_cut, help_side, help_open: $c.help_open,
             data: take_field!($mode, $c.data),
             #[cfg(debug_assertions)]

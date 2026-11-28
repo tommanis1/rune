@@ -28,6 +28,7 @@ impl RuntimeCore {
         self.marks.clear();
         self.paint.icon_aprons.clear();
         self.surfaces.clear();
+        self.webs.clear();
         self.paint.clear_materials();
         self.paint.clear_web_images();
         self.hit.hits.clear();
@@ -609,6 +610,10 @@ impl RuntimeCore {
                 visible
             };
             let painted = !skip_paint && effective_opacity > 0.001 && o > 0.001 && paint_visible;
+            if let Some(web) = &n.web && effective_opacity > 0.001 && o > 0.001 && !self.subtree_exiting(i)
+                && let Some(rect) = crate::web_surface::visible(r, clip) {
+                self.webs.push(crate::web_surface::WebDraw { surface: web.clone(), rect });
+            }
             debug_assert!(!pinh.anchor_hidden(), "anchored overlay {:?} reached paint without a resolved anchor", n.path);
             // Unpulled out of sight, a video still counts, so a scroll across a clip edge doesn't commit.
             if !painted && let Some((surface, _)) = &n.vis.surface { video_signature = crate::video::fold_unpulled(video_signature, surface); }

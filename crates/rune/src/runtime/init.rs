@@ -24,6 +24,7 @@ impl RuntimeCore {
             instances: Vec::new(),
             marks: Vec::new(),
             surfaces: Vec::new(),
+            webs: Vec::new(),
             tree: types::TreeState::new(),
             hit: hit::HitState::new(),
             motion: tracks::MotionState::new(),

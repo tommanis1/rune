@@ -245,6 +245,8 @@ impl RuntimeCore {
                     // draw live while active; fallback-only materials stay cached and replay their
                     // recorded rects on elision.
                     || (n.material.is_some() && self.paint.tracks_native_materials())
+                    // A web view is moved to its element's rect each frame, so the rect is read live.
+                    || n.web.is_some()
                     // Never retain a raster of a secret, even when the field is unfocused.
                     || n.text.as_ref().is_some_and(|t| t.redacted)
                     || n.input.as_ref().is_some_and(|inp| inp.edit.focused || inp.edit.is_secure())

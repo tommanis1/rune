@@ -73,6 +73,8 @@ pub(crate) struct NodeCold {
     /// `El::aspect_fit`: the ratio and the element's own style, which the fitted size replaces.
     pub(super) aspect_fit: Option<Box<(f32, CompactStyle)>>,
     pub(super) material: Option<(crate::SystemMaterial, crate::MaterialParams)>,
+    /// `El::web_surface`.
+    pub(super) web: Option<std::rc::Rc<crate::web_surface::WebSurface>>,
     /// `El::help`.
     pub(crate) help: Option<String>,
     /// `El::help_when_truncated`.
@@ -119,6 +121,7 @@ impl crate::cold::Empty for NodeCold {
         pixel_aspect: None,
         aspect_fit: None,
         material: None,
+        web: None,
         help: None,
         help_cut: false,
         help_side: None,

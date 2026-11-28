@@ -243,7 +243,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold) -> bool {
     let crate::el::ElCold {
         focus, looping, loop_times, trace_name, trace_namespace, role, label, live, above, above_boundary, motion, frame_motion, opacity_motion, lead,
         animated_changes, option_as_alt, window_resize, transition, transition_motion, enter_in_instant, matched, matched_motion, scroll, scroll_axes, sticky, scroll_edges, growth, virtual_estimate, virtual_rows,
-        virtual_rows_version, virtual_rows_append_only, virtual_overscan, virtual_items, glide, input, time_scale, help, help_cut, help_side, help_open, material, aspect_fit, list_disc, a11y, selection_enabled, select_texts, wheel_scrolls, on_path, data,
+        virtual_rows_version, virtual_rows_append_only, virtual_overscan, virtual_items, glide, input, time_scale, help, help_cut, help_side, help_open, material, web, aspect_fit, list_disc, a11y, selection_enabled, select_texts, wheel_scrolls, on_path, data,
         expanded_memo: _,
         #[cfg(debug_assertions)]
         scroll_source: _,
@@ -298,6 +298,7 @@ fn same_el_cold(a: &crate::el::ElCold, b: &crate::el::ElCold) -> bool {
         && a.help_open == *help_open
         && a.list_disc == *list_disc
         && a.material == *material
+        && a.web == *web
         && a.aspect_fit == *aspect_fit
         && a.a11y == *a11y
         && a.selection_enabled == *selection_enabled
