@@ -2,6 +2,7 @@ mod markdown;
 mod markdown_blocks_and_highlights;
 mod markdown_copy_source;
 mod markdown_diff_frame;
+mod markdown_events;
 mod markdown_find;
 mod markdown_hard_breaks;
 mod markdown_link_hover;

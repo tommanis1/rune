@@ -105,7 +105,7 @@ pub use cache::parse_cached;
 #[doc(hidden)]
 pub use memo::{block_builds, reset_block_builds};
 pub use highlight::{Highlight, HighlightItem};
-pub use parser::parse;
+pub use parser::{events, parse};
 
 use autolink::autolink_inline;
 #[allow(unused_imports)]

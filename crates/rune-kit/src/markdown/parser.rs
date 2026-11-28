@@ -111,14 +111,31 @@ enum SkipMode {
     ExtraQuotes { start: usize, open: usize },
 }
 
+/// The Markdown read: CommonMark with GitHub's strikethrough, tables and task lists.
+const OPTIONS: Options = Options::ENABLE_STRIKETHROUGH.union(Options::ENABLE_TABLES).union(Options::ENABLE_TASKLISTS);
+
+/// The events `src` is drawn from, each with the bytes it stands for: pulldown-cmark's, read with [`OPTIONS`], and a
+/// line in a paragraph that opens with `N. ` made a list's item (interrupt.rs). Another reader of words drawn here
+/// (yaaihh splits them around a comment box) walks these, so it reads them as they are drawn. A made List's and
+/// Item's Start stands for its first line's text only, and the End closing it ends where it does; the Start of a
+/// paragraph a made list ends still stands for the whole paragraph as CommonMark reads it, its End for the break
+/// before the list.
+pub fn events(src: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> + '_ {
+    interrupted(src)
+}
+
+/// [`events`], as the parse reads them: it asks which were made.
+fn interrupted(src: &str) -> super::interrupt::ListInterrupts<'_, pulldown_cmark::OffsetIter<'_>> {
+    super::interrupt::list_interrupts(src, Parser::new_ext(src, OPTIONS).into_offset_iter())
+}
+
 /// [`parse_doc_with`], and what the source ends inside.
 pub(super) fn parse_doc_tail(src: &str, autolink: bool, hard_breaks: bool) -> (ParsedDoc, Tail) {
     let mut b = Builder::new(autolink);
-    let opts = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
-    let mut events = super::interrupt::list_interrupts(src, Parser::new_ext(src, opts).into_offset_iter());
+    let mut events = interrupted(src);
     let mut skip: Option<SkipMode> = None;
     #[cfg(feature = "math")]
-    let mut math = math::Math::find(src, opts);
+    let mut math = math::Math::find(src, OPTIONS);
     while let Some((ev, range)) = events.next() {
         if let Some(mode) = &mut skip {
             match (mode, &ev) {
