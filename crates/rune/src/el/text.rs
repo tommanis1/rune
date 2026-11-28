@@ -1041,6 +1041,14 @@ impl El {
         if let Some(item) = self.handlers.selection_menu.last_mut() { item.3 = Some(Rc::new(when)); }
         self
     }
+    /// Runs with a highlight's key when a click (a primary press and release that selected
+    /// nothing) lands on a keyed [`TextHighlight`](crate::TextHighlight) of [`El::selectable`]
+    /// text inside this element: a comment's highlight opening the comment. The nearest such
+    /// element hears it. Highlights stay paint-only; the text keeps taking the press.
+    pub fn on_highlight_press<S: 'static>(mut self, f: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
+        self.handlers.on_highlight_press = Some(Rc::new(move |s, key, tx| f(downcast::<S>(s), key, tx)));
+        self
+    }
     /// Draws and lays out, but the pointer and keyboard pass through this element and
     /// everything inside it, as with HTML's `inert`: a press, hover, scroll, drop or tooltip
     /// goes to whatever is under it (an ancestor or an element drawn below), along with that

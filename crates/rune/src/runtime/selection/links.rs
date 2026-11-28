@@ -9,6 +9,9 @@ use crate::text::LinkPaint;
 #[derive(Default)]
 pub(in crate::runtime) struct LinkState {
     focus: Option<usize>,
+    /// The keyed highlight a primary press began on: (text path, highlight index), when an
+    /// element around it hears highlight presses (`El::on_highlight_press`).
+    mark: Option<(String, usize)>,
 }
 
 /// Where node `n`'s text starts inside its border box `rect` (points, x0 y0 x1 y1), its text
@@ -290,6 +293,39 @@ impl RuntimeCore {
     /// of node `n`, inside border box `rect` drawn at scale `z`.
     fn span_boxes(&self, n: &Node, rect: [f32; 4], z: f32, chip: Chip, spans: impl IntoIterator<Item = (u32, u32)>) -> Vec<(usize, [f32; 4])> {
         self.span_boxes_indexed(n, rect, z, chip, spans.into_iter().enumerate().map(|(k, (a, b))| (k, a, b)))
+    }
+
+    /// The nearest element around node `i`, `i` too, that hears highlight presses.
+    fn highlight_hearer(&self, i: usize) -> Option<usize> {
+        std::iter::successors(Some(i), |&p| self.tree.nodes[p].parent).find(|&p| self.tree.nodes[p].handlers.on_highlight_press.is_some())
+    }
+
+    /// The keyed highlight of selectable node `i` under window point (x, y), when an element
+    /// around it has `on_highlight_press`.
+    fn mark_at(&self, i: usize, x: f32, y: f32) -> Option<usize> {
+        let spec = self.tree.nodes[i].text.as_deref().filter(|t| t.cold.highlights.iter().any(|h| h.key.is_some()))?;
+        self.highlight_hearer(i)?;
+        let (rect, x, y) = self.unturned_box_and_point(i, x, y);
+        self.highlight_boxes(i, rect).into_iter()
+            .find(|&(k, r)| spec.cold.highlights[k].key.is_some() && contains(r, x, y)).map(|(k, _)| k)
+    }
+
+    /// Primary pointer down: remember the keyed highlight it began on.
+    pub(in crate::runtime) fn mark_down(&mut self, x: f32, y: f32) {
+        self.edit.links.mark = self.selectable_at(x, y).and_then(|i| Some((self.tree.nodes[i].path.clone(), self.mark_at(i, x, y)?)));
+    }
+
+    /// Primary pointer up: a click that began and ends on the same keyed highlight, selecting
+    /// nothing, is heard by the nearest `on_highlight_press` around its text.
+    pub(in crate::runtime) fn mark_up(&mut self, x: f32, y: f32, selected: bool) {
+        let Some((p, k)) = self.edit.links.mark.take() else { return };
+        if selected { return; }
+        let Some(i) = self.selectable_at(x, y).filter(|&i| self.tree.nodes[i].path == p) else { return };
+        if self.mark_at(i, x, y) != Some(k) { return; }
+        let Some(key) = self.tree.nodes[i].text.as_deref().and_then(|t| t.cold.highlights[k].key.clone()) else { return };
+        let Some(h) = self.highlight_hearer(i) else { return };
+        let path = self.tree.nodes[h].path.clone();
+        self.frame.queue.push(Action::HighlightPress(path, key));
     }
 
     /// Node `i`'s link line boxes in window points (x0, y0, x1, y1) for border box `rect`, a link

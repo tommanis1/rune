@@ -387,6 +387,7 @@ fn same_handlers(
         selection_copy,
         on_selection_change,
         selection_menu,
+        on_highlight_press,
         cursor,
         press_scale,
         press_offset,
@@ -469,6 +470,7 @@ fn same_handlers(
                 _ => false,
             }
         })
+        && opt_rc_eq(&a.on_highlight_press, on_highlight_press)
         && a.cursor == *cursor
         && a.press_scale == *press_scale
         && a.press_offset == *press_offset

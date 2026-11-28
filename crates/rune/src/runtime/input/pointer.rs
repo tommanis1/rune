@@ -406,6 +406,7 @@ impl RuntimeCore {
             }
             return false;
         }
+        self.mark_down(x, y);
         self.playground_pointer_down(app, x);
         if !touch {
             self.press_selection(target, x, y);
@@ -570,6 +571,7 @@ impl RuntimeCore {
         let input_following = self.edit.input_click.dragging_path().is_some();
         let input_capture = self.edit.input_click.end_press();
         self.pointer.end_press_repeat();
+        self.mark_up(x, y, selected);
         let now = self.now_clock();
         let interval = self.double_click_interval;
         let Some(h) = self.pointer.press.held() else { return false };

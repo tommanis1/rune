@@ -359,6 +359,8 @@ pub(crate) type SelectionCopy = Rc<dyn Fn(&crate::TextSelection) -> Option<Strin
 pub(crate) type SelectionMenuItem = (String, String, Rc<dyn Fn(crate::states::States<'_>, &crate::TextSelection, &mut Tx)>, Option<SelectionMenuWhen>);
 /// `El::selection_menu_item_when`: whether its item is offered for a selection.
 pub(crate) type SelectionMenuWhen = Rc<dyn Fn(&crate::TextSelection) -> bool>;
+/// `El::on_highlight_press`: the key of the highlight pressed.
+pub(crate) type HighlightPressFn = Rc<dyn Fn(crate::states::States<'_>, &str, &mut Tx)>;
 /// `El::on_selection_change`.
 pub(crate) type SelectionChangeFn = Rc<dyn Fn(crate::states::States<'_>, &crate::SelectionChange, &mut Tx)>;
 

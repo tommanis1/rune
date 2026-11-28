@@ -36,6 +36,7 @@ mod growth_whole;
 mod headless_place;
 mod headless_screen_layout;
 mod help_tooltip;
+mod highlight_press;
 mod hover_delays;
 mod inert;
 mod instant_keeps_flight;

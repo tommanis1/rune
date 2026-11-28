@@ -2,7 +2,7 @@
 //! `Cold<Handlers>`, so elements without callbacks pay one pointer.
 use crate::cold::Empty;
 use crate::el::{
-    A11yActionFn, AnyPressFn, AtBottomFn, Cursor, DragEndFn, DragFn, DragOutFn, DropSpec, LanguagesFn, LayoutFn,
+    A11yActionFn, AnyPressFn, AtBottomFn, Cursor, DragEndFn, DragFn, DragOutFn, DropSpec, HighlightPressFn, LanguagesFn, LayoutFn,
     LayoutTxFn, ModalSpec, PasteFn, PointerFn, PointerMotionFn, PressFn, ScrollOffsetFn, SelectionChangeFn, SelectionCopy,
     SelectionMenuItem, VisibleRowsFn, WindowFocusFn,
 };
@@ -82,6 +82,8 @@ pub(crate) struct Handlers {
     pub on_selection_change: Option<SelectionChangeFn>,
     /// `El::selection_menu_item`: items this element adds to the selection's Copy menu.
     pub selection_menu: Vec<SelectionMenuItem>,
+    /// `El::on_highlight_press`: a click on a keyed highlight of selectable text inside.
+    pub on_highlight_press: Option<HighlightPressFn>,
     pub cursor: Option<Cursor>,
     pub press_scale: Option<f32>,
     pub press_offset: Option<[f32; 2]>,
@@ -202,6 +204,7 @@ impl Empty for Handlers {
         selection_copy: None,
         on_selection_change: None,
         selection_menu: Vec::new(),
+        on_highlight_press: None,
         cursor: None,
         press_scale: None,
         press_offset: None,
