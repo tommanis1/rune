@@ -76,8 +76,9 @@ pub fn glyphs_at<S: 'static>(rt: &Runtime<S>, path: &str) -> Vec<(f32, f32)> {
     rows.into_iter().map(|r| r.1).collect()
 }
 
-/// The rects of the boxes drawn filled with colour `c` (a selection's highlight, say).
+/// The rects of the boxes drawn filled with colour `c` (a selection's highlight, say), premultiplied in the space the
+/// runtime blends in (sRGB unless `set_srgb_blend(false)`).
 pub fn filled<S: 'static>(rt: &Runtime<S>, c: rune::Color) -> Vec<[f32; 4]> {
-    let want = c.premul(1.0);
+    let want = if rt.srgb_blend() { c.premul_srgb(1.0) } else { c.premul(1.0) };
     rt.instances.iter().filter(|i| i.fill.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3)).map(|i| i.rect).collect()
 }
