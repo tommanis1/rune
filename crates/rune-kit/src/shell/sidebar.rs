@@ -461,6 +461,13 @@ impl SidebarRow {
         self.acts.push(Box::new(move |e: El| e.on_press_tx(f)));
         self
     }
+    /// A drag on a row that doesn't reorder: `f` gets every phase (the pointer in window points via
+    /// [`Drag::window_point`]), for a row dropped outside the list. A press that doesn't move is
+    /// still a select. A row with [`Self::reorder`] uses [`Self::reorder_or_out`] instead.
+    pub fn on_drag<S: 'static>(mut self, f: impl Fn(&mut S, &Drag, &mut Tx) + 'static) -> Self {
+        self.acts.push(Box::new(move |e: El| e.on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| f(s, d, tx))));
+        self
+    }
     /// Called on a double click (rename, open in a new window).
     pub fn on_double_click<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
         self.acts.push(Box::new(move |e: El| e.on_double_press_tx(f)));
@@ -521,6 +528,32 @@ impl SidebarRow {
         access: impl for<'a> Fn(&'a mut S) -> &'a mut Reorder + 'static,
         drop: impl Fn(&mut S, usize, usize, &mut Tx) + 'static,
     ) -> Self {
+        self.reorder_with(state, index, count, access, drop, |_: &mut S, _: &Drag, _: &mut Tx| false)
+    }
+    /// [`Self::reorder`], and the row can also be dropped outside the list, as a VS Code tab is
+    /// dropped on an editor group. `out` gets every phase of the drag (the pointer in window
+    /// points via [`Drag::window_point`]), so the app can show where a drop would land. On Up,
+    /// `out` returning `true` takes the drop: the row goes back to its place in the list.
+    pub fn reorder_or_out<S: 'static>(
+        self,
+        state: &Reorder,
+        index: usize,
+        count: usize,
+        access: impl for<'a> Fn(&'a mut S) -> &'a mut Reorder + 'static,
+        drop: impl Fn(&mut S, usize, usize) + 'static,
+        out: impl Fn(&mut S, &Drag, &mut Tx) -> bool + 'static,
+    ) -> Self {
+        self.reorder_with(state, index, count, access, move |s, from, to, _| drop(s, from, to), out)
+    }
+    fn reorder_with<S: 'static>(
+        self,
+        state: &Reorder,
+        index: usize,
+        count: usize,
+        access: impl for<'a> Fn(&'a mut S) -> &'a mut Reorder + 'static,
+        drop: impl Fn(&mut S, usize, usize, &mut Tx) + 'static,
+        out: impl Fn(&mut S, &Drag, &mut Tx) -> bool + 'static,
+    ) -> Self {
         let held = state.held();
         let access = std::rc::Rc::new(access);
         let bind = Box::new(move |mut e: El| {
@@ -531,7 +564,8 @@ impl SidebarRow {
                 e = e.on_pointer_move_local(move |s: &mut S, p, tx: &mut Tx| reorder_pointer(pointer_access(s), p, tx));
             }
             e.on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| {
-                if let Some((from, to)) = reorder_drag(access(s), index, count, d, tx) {
+                let taken = out(s, d, tx);
+                if let Some((from, to)) = reorder_drag(access(s), index, count, d, taken, tx) {
                     drop(s, from, to, tx);
                 }
             })
@@ -711,7 +745,8 @@ fn reorder_pointer(r: &mut Reorder, p: PointerEvent, tx: &mut Tx) {
     }
 }
 
-fn reorder_drag(r: &mut Reorder, index: usize, count: usize, d: &Drag, tx: &mut Tx) -> Option<(usize, usize)> {
+/// `taken`: the app's `out` took the drop outside the list, so the row goes back to its place.
+fn reorder_drag(r: &mut Reorder, index: usize, count: usize, d: &Drag, taken: bool, tx: &mut Tx) -> Option<(usize, usize)> {
     match d.phase {
         Phase::Down => { r.press(index, d.window_point()); None }
         Phase::Move => {
@@ -724,7 +759,7 @@ fn reorder_drag(r: &mut Reorder, index: usize, count: usize, d: &Drag, tx: &mut 
             if !d.cancelled() && r.dragging().is_some() {
                 r.drag(index, count, d.window_point(), d.dx, d.dy, d.h);
             }
-            r.end(d.cancelled())
+            r.end(d.cancelled() || taken)
         }
     }
 }
