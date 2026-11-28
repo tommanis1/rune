@@ -188,3 +188,57 @@ fn a_selection_draws_in_the_windows_colour_unless_a_text_sets_its_own() {
     assert!(on(&own, at("own")) && !on(&window, at("own")), "its own under the third: {own:?}, {window:?}");
     assert!(support::filled(&rt, Color::WHITE.alpha(0.2)).is_empty(), "no default highlight left");
 }
+
+/// A page as wide as the window: a list beside a reply, one text of the list standing beside
+/// the reply's paragraph, the gap under it and its list item, as a window's list of threads
+/// stands beside the thread it shows; the item's marker a control's words, as kit's Markdown
+/// draws it.
+fn columns_view(_: &S, _: &mut Cx<S>) -> El {
+    let style = TextStyle::new(14.0, 400.0).lh(20.0);
+    let t = |content: &str, key: &str| text(content.to_owned()).key(key).font(style);
+    row().key("page").w_full().h_full().padding(10.0).gap(20.0).select_texts(true)
+        .child(col().key("list").w(120.0).child(t("one two three four five six seven eight nine", "side").w_full().wrap()))
+        .child(col().key("reply").w(300.0).gap(12.0)
+            .child(t("a paragraph above it", "para").w_full())
+            .child(row().key("item").w_full()
+                .child(t("\u{2022}", "marker").w(20.0).select_texts(false))
+                .child(t("the item's words here", "words").w(0.0).grow(1.0))))
+}
+
+/// A drag stays in the column it is in, though a text of the column beside shares its height
+/// and so makes one band of the paragraph and the item below it (yaaihh N-1104 p1196: a
+/// comment on a list item took the paragraph above it). Across the columns a drag still
+/// selects as a page does.
+#[test]
+fn a_drag_in_a_column_stays_in_it_beside_a_column_that_shares_its_height() {
+    let mut rt = Runtime::new(S::default(), columns_view, (500.0, 300.0), Env::new(true, 2.0));
+    rt.frame(0.0);
+    let (side, para, words) = (find(&rt, "side"), find(&rt, "para"), find(&rt, "words"));
+    assert!(side.rect[1] < para.rect[1] + para.rect[3] && side.rect[1] + side.rect[3] > words.rect[1], "the list's text beside the gap: {:?} {:?} {:?}", side.rect, para.rect, words.rect);
+    let w = glyphs(&rt, "words");
+    // across some of its words ("the item's words here": t h e i t e m ' s w o r d s ...)
+    drag(&mut rt, before(w[9]), before(w[13]));
+    assert_eq!(rt.selected_text().as_deref(), Some("word"), "a drag across its words");
+    wait(&mut rt);
+    // back from its end past its marker
+    let marker = support::centre(&find(&rt, "marker"));
+    drag(&mut rt, (w[w.len() - 1].0 + 4.0, w[0].1), (marker.0, w[0].1));
+    assert_eq!(rt.selected_text().as_deref(), Some("the item's words here"), "a drag back past its marker");
+    wait(&mut rt);
+    // a triple click whose pointer moves a point on the third press
+    let at = w[4];
+    for k in 0..3 {
+        rt.pointer_move(at.0, at.1);
+        rt.pointer_down(at.0, at.1);
+        if k == 2 { rt.pointer_move(at.0 + 1.0, at.1 + 1.0); }
+        rt.pointer_up(at.0, at.1);
+    }
+    support::tick(&mut rt);
+    assert_eq!(rt.selected_text().as_deref(), Some("the item's words here"), "a triple click on its words");
+    wait(&mut rt);
+    // from the list into the item: across the columns, as a page selects
+    let s = glyphs(&rt, "side");
+    drag(&mut rt, before(s[0]), before(w[9]));
+    let got = rt.selected_text().unwrap_or_default();
+    assert!(got.starts_with("one two") && got.contains("a paragraph above it") && got.ends_with("the item's "), "{got:?}");
+}

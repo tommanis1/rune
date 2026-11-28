@@ -451,7 +451,9 @@ impl Renderer {
             // CSS Lists Level 3 / Blink UA stylesheet sets `::marker { font-variant-numeric: tabular-nums; }`
             // so `1.` aligns with `2.` and `3.`.
             let font = if start.is_some() { TextStyle { features: table::with_tnum(s.body.features), ..s.body } } else { s.body };
-            let marker = text(words).font(font).color(s.muted).exact_lines().w(indent);
+            // a list item's marker isn't text a page selects (`El::select_texts`), as it wasn't
+            // selectable before pages: a selection or a copy takes the item's `copy_prefix` instead
+            let marker = text(words).font(font).color(s.muted).exact_lines().w(indent).select_texts(false);
             if s.list_outside { marker.align(Align::End).pr(space) } else { marker.align(Align::Center) }
         }
     }

@@ -231,7 +231,13 @@ impl RuntimeCore {
             Some(key) => Some(self.tree.selects_index(key)?),
             None => None,
         };
-        let hit = if pick.interactive || pick.drop_targets {
+        self.node_at(scope, x, y, pick).map(|i| self.picked(i, x, y))
+    }
+
+    /// The node [`Runtime::element_at`] finds at (`x`, `y`), among node `scope` and its
+    /// descendants when given (a drag's selection group: `group_point`).
+    pub(in crate::runtime) fn node_at(&self, scope: Option<usize>, x: f32, y: f32, pick: Pick) -> Option<usize> {
+        if pick.interactive || pick.drop_targets {
             let resolve = |id: NodeId| {
                 let i = *self.tree.node_index.get(&id)?;
                 (self.paint.drawn.get(i).is_some()
@@ -259,8 +265,7 @@ impl RuntimeCore {
                 scope.is_none_or(|scope| self.tree.is_descendant(i, scope))
                     && self.pickable(i, x, y, pick)
             })
-        };
-        hit.map(|i| self.picked(i, x, y))
+        }
     }
 
     /// Whether window point (`x`, `y`), in points, is inside the drawn, clipped and turned box
