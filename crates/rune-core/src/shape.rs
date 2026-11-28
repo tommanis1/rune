@@ -333,10 +333,7 @@ impl Shape {
         if start <= 0.0 && t >= 1.0 {
             return self.clone();
         }
-        let len = |points: &[[f32; 2]], closed: bool| {
-            let open: f32 = points.windows(2).map(|w| dist(w[0], w[1])).sum();
-            open + if closed && points.len() > 2 { dist(points[points.len() - 1], points[0]) } else { 0.0 }
-        };
+        let len = |points: &[[f32; 2]], closed: bool| length(&ring(points, closed));
         let total: f32 = self.ops.iter().map(|op| if let Op::Stroke { points, closed, .. } = op { len(points, *closed) } else { 0.0 }).sum();
         let (from, at) = (start * total, t * total);
         let mut done = 0.0;
@@ -349,11 +346,7 @@ impl Shape {
                     if lo <= done && hi >= done + l {
                         ops.push(op.clone());
                     } else if hi > lo {
-                        let mut ring = points.clone();
-                        if *closed {
-                            ring.push(points[0]);
-                        }
-                        let cut = slice(&ring, lo - done, hi - done);
+                        let cut = slice(&ring(points, *closed), lo - done, hi - done);
                         if cut.len() >= 2 {
                             ops.push(Op::Stroke { points: cut, closed: false, width: *width, cap: *cap, color: *color });
                         }
@@ -398,8 +391,69 @@ impl Shape {
     }
 }
 
+impl Shape {
+    /// This shape with each stroke cut into dashes `dash` points long and `gap` points apart, from
+    /// its start (SVG's `stroke-dasharray`), each dash the stretch [`Self::trimmed`] would keep there,
+    /// with the stroke's own width, caps and colour; a closed stroke runs round to its start. Fills
+    /// stay whole (an arrowhead on a dashed line). A `dash` or `gap` of 0 or less leaves it as it is.
+    pub fn dashed(&self, dash: f32, gap: f32) -> Shape {
+        if !(dash > 0.0 && gap > 0.0) {
+            return self.clone();
+        }
+        let mut ops = Vec::new();
+        for op in &self.ops {
+            let Op::Stroke { points, closed, width, cap, color } = op else {
+                ops.push(op.clone());
+                continue;
+            };
+            let ring = ring(points, *closed);
+            let len = length(&ring);
+            let mut at = 0.0;
+            while at < len {
+                let cut = slice(&ring, at, (at + dash).min(len));
+                if cut.len() >= 2 {
+                    ops.push(Op::Stroke { points: cut, closed: false, width: *width, cap: *cap, color: *color });
+                }
+                at += dash + gap;
+            }
+        }
+        Shape { ops, view_box: self.view_box }
+    }
+}
+
+/// A filled arrowhead's three corners, for [`Shape::fill`]: its tip at `tip`, pointing along `dir`
+/// (a unit vector), `len` points from the tip back to its base and `width` across the base. A line
+/// drawn to the tip runs under it.
+///
+/// ```
+/// use rune_core::{Color, shape::{LineCap, Shape, arrowhead}};
+/// let down = Shape::new().line([6.0, 0.0], [6.0, 20.0], 1.5, LineCap::Butt, Color::WHITE)
+///     .fill(arrowhead([6.0, 20.0], [0.0, 1.0], 7.0, 8.0), Color::WHITE);
+/// # let _ = down;
+/// ```
+pub fn arrowhead(tip: [f32; 2], dir: [f32; 2], len: f32, width: f32) -> Vec<[f32; 2]> {
+    let base = [tip[0] - dir[0] * len, tip[1] - dir[1] * len];
+    let n = [-dir[1] * width / 2.0, dir[0] * width / 2.0];
+    vec![tip, [base[0] + n[0], base[1] + n[1]], [base[0] - n[0], base[1] - n[1]]]
+}
+
 /// How many points of line a fill fades in over as [`Shape::drawn`] reaches it.
 pub const DRAW_RAMP: f32 = 8.0;
+
+/// A stroke's points as one polyline: a closed one of three or more points runs back to its
+/// first, so [`Shape::trimmed`] and [`Shape::dashed`] measure and cut the same line.
+fn ring(points: &[[f32; 2]], closed: bool) -> Vec<[f32; 2]> {
+    let mut ring = points.to_vec();
+    if closed && points.len() > 2 {
+        ring.push(points[0]);
+    }
+    ring
+}
+
+/// A polyline's length.
+fn length(points: &[[f32; 2]]) -> f32 {
+    points.windows(2).map(|w| dist(w[0], w[1])).sum()
+}
 
 /// The polyline `points` from `from` to `to` along its length (`from` < `to`).
 fn slice(points: &[[f32; 2]], from: f32, to: f32) -> Vec<[f32; 2]> {

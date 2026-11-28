@@ -473,12 +473,8 @@ pub(crate) fn ellipse(c: [f32; 2], rx: f32, ry: f32) -> Vec<[f32; 2]> {
     pts
 }
 
-/// A filled arrowhead with its tip at `tip`, pointing along `dir` (a unit vector).
-pub(crate) fn arrowhead(tip: [f32; 2], dir: [f32; 2], len: f32, width: f32) -> Vec<[f32; 2]> {
-    let base = [tip[0] - dir[0] * len, tip[1] - dir[1] * len];
-    let n = [-dir[1] * width / 2.0, dir[0] * width / 2.0];
-    vec![tip, [base[0] + n[0], base[1] + n[1]], [base[0] - n[0], base[1] - n[1]]]
-}
+/// A filled arrowhead with its tip at `tip`, pointing along `dir` (a unit vector): rune's own.
+pub(crate) use rune::shape::arrowhead;
 
 /// A diamond head (for UML composition and aggregation) with its tip at `tip`, along `dir`.
 pub(crate) fn diamond_head(tip: [f32; 2], dir: [f32; 2], len: f32, width: f32) -> Vec<[f32; 2]> {
