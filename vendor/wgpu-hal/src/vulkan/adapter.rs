@@ -1224,6 +1224,12 @@ impl PhysicalDeviceProperties {
         // Require `VK_KHR_swapchain`
         extensions.push(khr::swapchain::NAME);
 
+        // Optional `VK_KHR_incremental_present` (local patch, `swapchain::native::set_present_damage`)
+        if self.supports_extension(super::swapchain::INCREMENTAL_PRESENT) {
+            extensions.push(super::swapchain::INCREMENTAL_PRESENT);
+            super::swapchain::INCREMENTAL_PRESENT_ON.store(true, core::sync::atomic::Ordering::Relaxed);
+        }
+
         if self.device_api_version < vk::API_VERSION_1_1 {
             // Require `VK_KHR_maintenance1`
             extensions.push(khr::maintenance1::NAME);

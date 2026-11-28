@@ -34,6 +34,7 @@ mod instance;
 mod sampler;
 mod semaphore_list;
 mod swapchain;
+pub use swapchain::set_present_damage;
 
 pub use adapter::PhysicalDeviceFeatures;
 

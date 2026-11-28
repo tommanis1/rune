@@ -2963,3 +2963,91 @@ index 218b9ef16..85ea6d4df 100644
              }
          }
      }
+diff --git a/src/vulkan/adapter.rs b/src/vulkan/adapter.rs
+index 196daf4c5..c9bf30eff 100644
+--- a/src/vulkan/adapter.rs
++++ b/src/vulkan/adapter.rs
+@@ -1224,6 +1224,12 @@ impl PhysicalDeviceProperties {
+         // Require `VK_KHR_swapchain`
+         extensions.push(khr::swapchain::NAME);
+ 
++        // Optional `VK_KHR_incremental_present` (local patch, `swapchain::native::set_present_damage`)
++        if self.supports_extension(super::swapchain::INCREMENTAL_PRESENT) {
++            extensions.push(super::swapchain::INCREMENTAL_PRESENT);
++            super::swapchain::INCREMENTAL_PRESENT_ON.store(true, core::sync::atomic::Ordering::Relaxed);
++        }
++
+         if self.device_api_version < vk::API_VERSION_1_1 {
+             // Require `VK_KHR_maintenance1`
+             extensions.push(khr::maintenance1::NAME);
+diff --git a/src/vulkan/mod.rs b/src/vulkan/mod.rs
+index b41baca35..7ce3ecdba 100644
+--- a/src/vulkan/mod.rs
++++ b/src/vulkan/mod.rs
+@@ -34,6 +34,7 @@ mod instance;
+ mod sampler;
+ mod semaphore_list;
+ mod swapchain;
++pub use swapchain::set_present_damage;
+ 
+ pub use adapter::PhysicalDeviceFeatures;
+ 
+diff --git a/src/vulkan/swapchain/mod.rs b/src/vulkan/swapchain/mod.rs
+index 9be6002e3..317be9ab2 100644
+--- a/src/vulkan/swapchain/mod.rs
++++ b/src/vulkan/swapchain/mod.rs
+@@ -6,6 +6,7 @@ use crate::vulkan::{semaphore_list::SemaphoreType, DeviceShared};
+ pub(super) use native::*;
+ 
+ mod native;
++pub use native::{set_present_damage, INCREMENTAL_PRESENT, INCREMENTAL_PRESENT_ON};
+ 
+ /// Win32 `HWND`, handed to a Win32 [`NativeSurface`] at construction so it can
+ /// build its [`DxgiHdrSource`](crate::auxil::dxgi::hdr::DxgiHdrSource) for the
+diff --git a/src/vulkan/swapchain/native.rs b/src/vulkan/swapchain/native.rs
+index 85ea6d4df..2d9214a0e 100644
+--- a/src/vulkan/swapchain/native.rs
++++ b/src/vulkan/swapchain/native.rs
+@@ -15,6 +15,19 @@ use crate::vulkan::{
+     DeviceShared, InstanceShared,
+ };
+ 
++/// Local patch (not upstream): `VK_KHR_incremental_present`.
++pub const INCREMENTAL_PRESENT: &core::ffi::CStr = c"VK_KHR_incremental_present";
++/// Whether a device was made with the extension.
++pub static INCREMENTAL_PRESENT_ON: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
++static PRESENT_DAMAGE: Mutex<Option<Vec<[u32; 4]>>> = Mutex::new(None);
++
++/// The `[x, y, width, height]` rectangles, in the swapchain image's pixels, that the next present changes since
++/// the last one; the compositor may keep everything else. One present takes them; with none given, or an empty
++/// list, the whole image counts as changed. Call on the thread that presents, just before it.
++pub fn set_present_damage(rectangles: Vec<[u32; 4]>) {
++    *PRESENT_DAMAGE.lock() = Some(rectangles);
++}
++
+ pub(crate) struct NativeSurface {
+     raw: vk::SurfaceKHR,
+     functor: khr::surface::Instance,
+@@ -601,6 +614,22 @@ impl Swapchain for NativeSwapchain {
+             vk_info
+         };
+ 
++        // Local patch: the rectangles `set_present_damage` gave for this present.
++        let damage = PRESENT_DAMAGE.lock().take();
++        let rectangles: Vec<vk::RectLayerKHR> = damage
++            .filter(|_| INCREMENTAL_PRESENT_ON.load(core::sync::atomic::Ordering::Relaxed))
++            .unwrap_or_default()
++            .into_iter()
++            .map(|[x, y, w, h]| vk::RectLayerKHR {
++                offset: vk::Offset2D { x: x as i32, y: y as i32 },
++                extent: vk::Extent2D { width: w, height: h },
++                layer: 0,
++            })
++            .collect();
++        let regions = [vk::PresentRegionKHR::default().rectangles(&rectangles)];
++        let mut present_regions = vk::PresentRegionsKHR::default().regions(&regions);
++        let vk_info = if rectangles.is_empty() { vk_info } else { vk_info.push_next(&mut present_regions) };
++
+         let suboptimal = {
+             profiling::scope!("vkQueuePresentKHR");
+             unsafe { self.functor.queue_present(queue.raw, &vk_info) }.map_err(|error| {

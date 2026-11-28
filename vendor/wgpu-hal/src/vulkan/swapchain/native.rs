@@ -15,6 +15,19 @@ use crate::vulkan::{
     DeviceShared, InstanceShared,
 };
 
+/// Local patch (not upstream): `VK_KHR_incremental_present`.
+pub const INCREMENTAL_PRESENT: &core::ffi::CStr = c"VK_KHR_incremental_present";
+/// Whether a device was made with the extension.
+pub static INCREMENTAL_PRESENT_ON: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static PRESENT_DAMAGE: Mutex<Option<Vec<[u32; 4]>>> = Mutex::new(None);
+
+/// The `[x, y, width, height]` rectangles, in the swapchain image's pixels, that the next present changes since
+/// the last one; the compositor may keep everything else. One present takes them; with none given, or an empty
+/// list, the whole image counts as changed. Call on the thread that presents, just before it.
+pub fn set_present_damage(rectangles: Vec<[u32; 4]>) {
+    *PRESENT_DAMAGE.lock() = Some(rectangles);
+}
+
 pub(crate) struct NativeSurface {
     raw: vk::SurfaceKHR,
     functor: khr::surface::Instance,
@@ -600,6 +613,22 @@ impl Swapchain for NativeSwapchain {
         } else {
             vk_info
         };
+
+        // Local patch: the rectangles `set_present_damage` gave for this present.
+        let damage = PRESENT_DAMAGE.lock().take();
+        let rectangles: Vec<vk::RectLayerKHR> = damage
+            .filter(|_| INCREMENTAL_PRESENT_ON.load(core::sync::atomic::Ordering::Relaxed))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|[x, y, w, h]| vk::RectLayerKHR {
+                offset: vk::Offset2D { x: x as i32, y: y as i32 },
+                extent: vk::Extent2D { width: w, height: h },
+                layer: 0,
+            })
+            .collect();
+        let regions = [vk::PresentRegionKHR::default().rectangles(&rectangles)];
+        let mut present_regions = vk::PresentRegionsKHR::default().regions(&regions);
+        let vk_info = if rectangles.is_empty() { vk_info } else { vk_info.push_next(&mut present_regions) };
 
         let suboptimal = {
             profiling::scope!("vkQueuePresentKHR");

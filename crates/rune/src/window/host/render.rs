@@ -23,7 +23,7 @@ pub(super) struct PreparedWindowFrame {
     pub(super) target_format: wgpu::TextureFormat,
     pub(super) size: (u32, u32),
     pub(super) part: Option<Vec<[i32; 4]>>,
-    #[cfg_attr(not(any(target_os = "windows", feature = "frame-profile")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "windows", target_os = "linux", feature = "frame-profile")), allow(dead_code))]
     pub(super) present_rect: Option<Vec<[i32; 4]>>,
 }
 
@@ -472,6 +472,17 @@ pub(super) fn submit_and_present_window(
         && let Some(hal) = unsafe { surface.as_hal::<wgpu::hal::api::Dx12>() } {
         let rects: Vec<_> = rects.iter().map(|&[left, top, right, bottom]| windows::Win32::Foundation::RECT { left, top, right, bottom }).collect();
         hal.set_present_rects(&rects);
+    }
+    // The same rectangles for a Vulkan present (`VK_KHR_incremental_present`, vendor/wgpu-hal.patch's
+    // `vulkan::set_present_damage`), as `[x, y, width, height]`; no rectangle would mean the whole image,
+    // so one pixel says nothing else changed.
+    #[cfg(target_os = "linux")]
+    if let Some(rects) = &present_rect {
+        let mut changed: Vec<[u32; 4]> = rects.iter()
+            .map(|&[left, top, right, bottom]| [left.max(0) as u32, top.max(0) as u32, (right - left).max(0) as u32, (bottom - top).max(0) as u32])
+            .collect();
+        if changed.is_empty() { changed.push([0, 0, 1, 1]); }
+        wgpu::hal::vulkan::set_present_damage(changed);
     }
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
     if host.wayland && let Some(blur) = l.native.wayland_backdrop.as_mut() {
