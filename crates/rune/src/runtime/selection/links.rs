@@ -31,11 +31,19 @@ fn layout_len(n: &Node, spec: &TextSpec) -> usize {
     n.elided.map_or(spec.content.len(), |e| e.drawn_len(spec.content.len()))
 }
 
+/// Which boxes of a pill a span's line boxes take: its label's glyphs only (a pill's own press,
+/// a highlight), or its whole chip, the room before and after its label too, as a selection
+/// takes it: a link drawn as a pill takes the pointer on its rim, so a press there is the link's
+/// and never goes through to the box under the text (yaaihh's one-click choices, N-1104 p501).
+#[derive(Clone, Copy)]
+enum Chip { Glyphs, Whole }
+
 /// What a pointer position `(x, y)` hits on a laid-out text flow: enough to decide which
 /// drawn link byte ranges `a..b` could produce a line box containing `(x, y)` without calling
 /// `range_boxes` on every link.
 enum LinkHitCandidate<'a> {
-    /// A shaped byte on `piece` (a visual cluster's start byte or an explicit newline byte).
+    /// A shaped byte on `piece` (a visual cluster's start byte, an explicit newline byte, or with
+    /// `Chip::Whole` a pill's byte under one of its chip boxes).
     ShapedByte(crate::text::Piece<'a>, usize),
     /// A plain line's shaped range `start..end` on `piece` when `(x, y)` is inside the line's
     /// whole-line box (`range_boxes`'s `plain && a <= lr.start && lr.end <= b` fast path).
@@ -55,8 +63,9 @@ impl LinkHitCandidate<'_> {
     }
 }
 
-/// Collects the shaped-byte, whole-line and paragraph-break candidates on `flow` whose
-/// `range_boxes(..., false)` output can contain window point `(x, y)`.
+/// Collects the shaped-byte, whole-line and paragraph-break candidates on `flow` whose line
+/// boxes (`range_boxes`, taking `chip`) can contain window point `(x, y)`.
+#[allow(clippy::too_many_arguments)]
 fn link_hit_candidates<'a>(
     flow: TextFlow<'a>,
     spec: &TextSpec,
@@ -65,6 +74,7 @@ fn link_hit_candidates<'a>(
     s: f32,
     x: f32,
     y: f32,
+    chip: Chip,
 ) -> Vec<LinkHitCandidate<'a>> {
     let [ox, oy] = origin;
     let eps = (ox.abs().max(x.abs()) * 1e-5).max(1e-3);
@@ -114,6 +124,13 @@ fn link_hit_candidates<'a>(
                         out.push(LinkHitCandidate::ShapedByte(piece, cl.text_range().start));
                     }
                     cx += adv;
+                }
+            }
+            if let Chip::Whole = chip {
+                for (x0, x1, byte) in crate::text::chip_boxes(piece.layout, &line) {
+                    if near_x(x0, x1) {
+                        out.push(LinkHitCandidate::ShapedByte(piece, byte));
+                    }
                 }
             }
             if line.break_reason() == parley::BreakReason::Explicit && lr.end > lr.start {
@@ -239,7 +256,7 @@ impl RuntimeCore {
 
     /// Line boxes in window points `(x0, y0, x1, y1)` for each `(index, start, end)` byte span in
     /// `spans` of node `n`, inside border box `rect` drawn at scale `z`.
-    fn span_boxes_indexed(&self, n: &Node, rect: [f32; 4], z: f32, spans: impl IntoIterator<Item = (usize, u32, u32)>) -> Vec<(usize, [f32; 4])> {
+    fn span_boxes_indexed(&self, n: &Node, rect: [f32; 4], z: f32, chip: Chip, spans: impl IntoIterator<Item = (usize, u32, u32)>) -> Vec<(usize, [f32; 4])> {
         let mut spans = spans.into_iter().peekable();
         if spans.peek().is_none() { return Vec::new(); }
         let Some(spec) = &n.text else { return Vec::new() };
@@ -262,7 +279,7 @@ impl RuntimeCore {
             let (a, b) = drawn(n, start, end);
             #[cfg(test)]
             SPAN_BOX_QUERIES.with(|c| c.set(c.get() + 1));
-            for (bb, _) in flow.range_boxes((a as usize).min(len), (b as usize).min(len), false) {
+            for (bb, _) in flow.range_boxes((a as usize).min(len), (b as usize).min(len), matches!(chip, Chip::Whole)) {
                 out.push((k, [ox + bb.x0 as f32 / px, oy + bb.y0 as f32 / px, ox + bb.x1 as f32 / px, oy + bb.y1 as f32 / px]));
             }
         }
@@ -271,11 +288,12 @@ impl RuntimeCore {
 
     /// Line boxes in window points `(x0, y0, x1, y1)` for each `(start, end)` byte span in `spans`
     /// of node `n`, inside border box `rect` drawn at scale `z`.
-    fn span_boxes(&self, n: &Node, rect: [f32; 4], z: f32, spans: impl IntoIterator<Item = (u32, u32)>) -> Vec<(usize, [f32; 4])> {
-        self.span_boxes_indexed(n, rect, z, spans.into_iter().enumerate().map(|(k, (a, b))| (k, a, b)))
+    fn span_boxes(&self, n: &Node, rect: [f32; 4], z: f32, chip: Chip, spans: impl IntoIterator<Item = (u32, u32)>) -> Vec<(usize, [f32; 4])> {
+        self.span_boxes_indexed(n, rect, z, chip, spans.into_iter().enumerate().map(|(k, (a, b))| (k, a, b)))
     }
 
-    /// Node `i`'s link line boxes in window points (x0, y0, x1, y1) for border box `rect`.
+    /// Node `i`'s link line boxes in window points (x0, y0, x1, y1) for border box `rect`, a link
+    /// drawn as a pill's whole chip (`Chip::Whole`).
     pub(crate) fn link_boxes(&self, i: usize, rect: [f32; 4]) -> Vec<(usize, [f32; 4])> {
         self.link_boxes_in(&self.tree.nodes, i, rect, self.paint.drawn_scale.get(i).copied().unwrap_or(1.0))
     }
@@ -284,7 +302,7 @@ impl RuntimeCore {
         let n = &nodes[i];
         let Some(spec) = n.text.as_deref() else { return Vec::new() };
         if spec.cold.links.is_empty() { return Vec::new(); }
-        self.span_boxes(n, rect, z, spec.cold.links.iter().map(|l| (l.start, l.end)))
+        self.span_boxes(n, rect, z, Chip::Whole, spec.cold.links.iter().map(|l| (l.start, l.end)))
     }
 
     /// Each inline icon of node `i` that has a name or a tooltip (`InlineIcon::label`,
@@ -326,7 +344,7 @@ impl RuntimeCore {
         let n = &self.tree.nodes[i];
         let Some(l) = n.text.as_deref().and_then(|spec| spec.cold.links.get(k)) else { return Vec::new() };
         let z = self.paint.drawn_scale.get(i).copied().unwrap_or(1.0);
-        self.span_boxes_indexed(n, rect, z, std::iter::once((k, l.start, l.end)))
+        self.span_boxes_indexed(n, rect, z, Chip::Whole, std::iter::once((k, l.start, l.end)))
     }
 
     /// Like [`Self::link_boxes`], laying out only links of node `i` that match `pred`.
@@ -337,17 +355,18 @@ impl RuntimeCore {
         let spans = spec.cold.links.iter().enumerate()
             .filter(|(_, l)| pred(l))
             .map(|(k, l)| (k, l.start, l.end));
-        self.span_boxes_indexed(n, rect, z, spans)
+        self.span_boxes_indexed(n, rect, z, Chip::Whole, spans)
     }
 
-    /// Index of the first `(start, end)` byte span on node `i` whose `range_boxes(..., false)`
-    /// line box (shifted left by `scroll_x` window points) contains window point `(x, y)`.
+    /// Index of the first `(start, end)` byte span on node `i` whose line box (taking `chip`,
+    /// shifted left by `scroll_x` window points) contains window point `(x, y)`.
     fn span_at(
         &self,
         i: usize,
         x: f32,
         y: f32,
         scroll_x: f32,
+        chip: Chip,
         spans: impl IntoIterator<Item = (u32, u32)>,
     ) -> Option<usize> {
         let n = &self.tree.nodes[i];
@@ -376,7 +395,7 @@ impl RuntimeCore {
         let orig = origin(n, spec, flow, rect, s, z);
         let px = s / z.max(1e-4);
         let hit = |k: usize, start: u32, end: u32| {
-            self.span_boxes_indexed(n, rect, z, std::iter::once((k, start, end)))
+            self.span_boxes_indexed(n, rect, z, chip, std::iter::once((k, start, end)))
                 .into_iter()
                 .any(|(_, r)| contains([r[0] - scroll_x, r[1], r[2] - scroll_x, r[3]], ux, uy))
         };
@@ -384,7 +403,7 @@ impl RuntimeCore {
         if !(px > 0.0 && px.is_finite() && orig[0].is_finite() && orig[1].is_finite() && cx.is_finite()) {
             return spans.into_iter().enumerate().find_map(|(k, (start, end))| hit(k, start, end).then_some(k));
         }
-        let candidates = link_hit_candidates(flow, spec, orig, px, s, cx, uy);
+        let candidates = link_hit_candidates(flow, spec, orig, px, s, cx, uy, chip);
         if candidates.is_empty() { return None; }
         let len = layout_len(n, spec);
         for (k, (start, end)) in spans.into_iter().enumerate() {
@@ -405,7 +424,7 @@ impl RuntimeCore {
         if self.node_disabled(i) { return None; }
         let spec = self.tree.nodes[i].text.as_deref()?;
         if spec.cold.links.is_empty() { return None; }
-        self.span_at(i, x, y, 0.0, spec.cold.links.iter().map(|l| (l.start, l.end)))
+        self.span_at(i, x, y, 0.0, Chip::Whole, spec.cold.links.iter().map(|l| (l.start, l.end)))
     }
 
     /// Index of the replaced pill (`El::pill_inline_image`) in text field `i` whose inline image
@@ -458,7 +477,7 @@ impl RuntimeCore {
         {
             return Some(id.to_owned());
         }
-        self.span_at(i, x, y, scroll_x, pills.iter().map(|&(s, e, _)| (s, e)))
+        self.span_at(i, x, y, scroll_x, Chip::Glyphs, pills.iter().map(|&(s, e, _)| (s, e)))
             .map(|k| pills[k].2.to_owned())
     }
 
@@ -756,6 +775,7 @@ impl RuntimeCore {
             n,
             rect,
             z,
+            Chip::Glyphs,
             spec.cold.highlights.iter().enumerate().filter_map(|(k, h)| wanted(k, h).then_some((k, h.start, h.end))),
         )
     }

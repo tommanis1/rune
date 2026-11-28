@@ -67,7 +67,7 @@ fn reference_input_pill_at(core: &RuntimeCore, i: usize, x: f32, y: f32) -> Opti
     let (rect, ux, uy) = core.unturned_box_and_point(i, x, y);
     let z = core.paint.drawn_scale.get(i).copied().unwrap_or(1.0);
     let scroll_x = if input.single_line { core.edit.input_scroll.get(&n.path).copied().unwrap_or(0.0) * z } else { 0.0 };
-    core.span_boxes(n, rect, z, pills.iter().map(|&(s, e, _)| (s, e)))
+    core.span_boxes(n, rect, z, Chip::Glyphs, pills.iter().map(|&(s, e, _)| (s, e)))
         .into_iter()
         .find(|(_, r)| contains([r[0] - scroll_x, r[1], r[2] - scroll_x, r[3]], ux, uy))
         .map(|(k, _)| pills[k].2.to_owned())
@@ -79,7 +79,7 @@ fn all_pill_boxes(core: &RuntimeCore, i: usize) -> Vec<(usize, [f32; 4])> {
     let pills = input.edit.display_pills();
     let z = core.paint.drawn_scale.get(i).copied().unwrap_or(1.0);
     let scroll_x = if input.single_line { core.edit.input_scroll.get(&n.path).copied().unwrap_or(0.0) * z } else { 0.0 };
-    core.span_boxes(n, core.drawn_box(i), z, pills.iter().map(|&(s, e, _)| (s, e)))
+    core.span_boxes(n, core.drawn_box(i), z, Chip::Glyphs, pills.iter().map(|&(s, e, _)| (s, e)))
         .into_iter()
         .map(|(k, r)| (k, [r[0] - scroll_x, r[1], r[2] - scroll_x, r[3]]))
         .collect()

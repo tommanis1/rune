@@ -46,6 +46,7 @@ mod launch;
 mod launch_ancestor_spring;
 mod layout_read;
 mod layout_read_highlights;
+mod link_chip;
 mod link_drag;
 mod links;
 mod live;

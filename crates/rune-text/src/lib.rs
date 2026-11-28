@@ -116,7 +116,7 @@ pub use layout::cursor::line_edge;
 #[doc(hidden)]
 pub use layout::cursor::move_line;
 #[doc(hidden)]
-pub use layout::cursor::range_boxes;
+pub use layout::cursor::{chip_boxes, range_boxes};
 #[doc(hidden)]
 pub use layout::cursor::space_ahead;
 #[doc(hidden)]

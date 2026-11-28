@@ -493,10 +493,24 @@ pub fn move_line_strict(
     Some((hit.index(), hit.affinity(), x))
 }
 
+/// The pill chip boxes on `line` of `layout`: each one's x span in layout px and the byte of the
+/// pill it belongs to (a leading box's pill starts at its index, a trailing box's ends before it).
+#[doc(hidden)]
+pub fn chip_boxes<'a>(layout: &'a Layout<Ink>, line: &parley::Line<'a, Ink>) -> impl Iterator<Item = (f64, f64, usize)> + 'a {
+    line.items().filter_map(move |item| {
+        let PositionedLayoutItem::InlineBox(ib) = item else { return None };
+        if ib.id & PILL_BOX == 0 || ib.width <= 0.0 { return None; }
+        let b = layout.inline_boxes().find(|b| b.id == ib.id)?;
+        let byte = if ib.id & 1 == 0 { b.index } else { b.index.checked_sub(1)? };
+        Some((ib.x as f64, (ib.x + ib.width) as f64, byte))
+    })
+}
+
 /// Line boxes (`(BoundingBox, line_idx)`) covering bytes `a..b` of `layout`. When `pill_boxes`
-/// is true, a selected pill's leading and trailing chip boxes are included in the highlight;
-/// when false (underlines, strikethroughs, link hit boxes), inline boxes are excluded so they
-/// never bleed into a neighbouring cluster's box.
+/// is true, a pill's leading and trailing chip boxes ([`chip_boxes`]) are included, as for a
+/// selection and a link's hit boxes (rune's `selection/links.rs` `Chip::Whole`); when false
+/// (underlines, strikethroughs, a link's paint), inline boxes are excluded so they never bleed
+/// into a neighbouring cluster's box.
 #[doc(hidden)]
 pub fn range_boxes(
     layout: &Layout<Ink>,
@@ -553,21 +567,7 @@ pub fn range_boxes(
                 }
             }
             if pill_boxes {
-                for item in line.items() {
-                    if let PositionedLayoutItem::InlineBox(ib) = item
-                        && ib.id & PILL_BOX != 0
-                        && ib.width > 0.0
-                        && layout.inline_boxes().find(|b| b.id == ib.id).is_some_and(|b| {
-                            if ib.id & 1 == 0 {
-                                range.contains(&b.index)
-                            } else {
-                                b.index > 0 && range.contains(&(b.index - 1))
-                            }
-                        })
-                    {
-                        intervals.push((ib.x as f64, (ib.x + ib.width) as f64));
-                    }
-                }
+                intervals.extend(chip_boxes(layout, &line).filter(|c| range.contains(&c.2)).map(|c| (c.0, c.1)));
             }
         }
         if newline_ws > 0.0 {
