@@ -275,7 +275,7 @@ use layout::cache::evict_to;
 use layout::decorations::Decoration;
 use layout::id::LayoutIds;
 use layout::rich::mono_tab_stops;
-use layout::span::{HIDDEN_SIZE, PILL_BARE, PILL_BOX, SPAN_BOX, is_hidden_size, pill_index};
+use layout::span::{HIDDEN_SIZE, PILL_BARE, PILL_BOX, PILL_GLUED, SPAN_BOX, is_hidden_size, pill_index};
 use layout::{cursor, hash, line_break, line_metrics, span};
 use raster::{macos, support, windfoil, windows};
 

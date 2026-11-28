@@ -11,7 +11,7 @@ use crate::fonts::fallback::{self, Route};
 use crate::fonts::{language, system_weight};
 use crate::raster::synthetic_bold;
 use crate::{
-    Entry, HIDDEN_SIZE, INLINE_BOX, InlineAlign, InlineBoxRun, Ink, Keep, PILL_BARE, PILL_BOX, PillChip, PillMetrics, SPAN_BOX, Span, SpanBoxRun, TextSystem, Trak,
+    Entry, HIDDEN_SIZE, INLINE_BOX, InlineAlign, InlineBoxRun, Ink, Keep, PILL_BARE, PILL_BOX, PILL_GLUED, PillChip, PillMetrics, SPAN_BOX, Span, SpanBoxRun, TextSystem, Trak,
     family_list, font_trak, mono_tab_stops, named_list, shape_key,
 };
 use rune_core::tok::{Family, OpticalSize, TextStyle};
@@ -504,10 +504,12 @@ impl TextSystem {
                     b.push(StyleProperty::WordSpacing(0.0), p.range.clone());
                 }
                 let bare_bit = if p.bare_icon { PILL_BARE } else { 0 };
+                // Closing punctuation after the pill ("`spread`.") stays on its line.
+                let glued_bit = if text[p.range.end..].chars().next().is_some_and(line_break::no_break_before) { PILL_GLUED } else { 0 };
                 for (side, index, width) in [(0, p.range.start, p.lead), (1, p.range.end, p.trail)] {
                     let (height, baseline) = p.stands.filter(|_| side == 0).map_or((0.0, None), |(h, a)| (h, Some(a)));
                     b.push_inline_box(parley::InlineBox {
-                        id: PILL_BOX | bare_bit | (p.idx as u64) << 1 | side,
+                        id: PILL_BOX | bare_bit | glued_bit | (p.idx as u64) << 1 | side,
                         kind: parley::InlineBoxKind::InFlow,
                         index,
                         width: width as f32,

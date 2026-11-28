@@ -214,9 +214,13 @@ pub(crate) const PILL_BOX: u64 = 1 << 62;
 /// leading box only needs to stay on the line of its label's first characters.
 pub(crate) const PILL_BARE: u64 = 1 << 59;
 
+/// Set alongside [`PILL_BOX`] on both boxes of a pill that a character which may not begin a
+/// line follows (closing punctuation, `line_break::no_break_before`): no line ends at its end.
+pub(crate) const PILL_GLUED: u64 = 1 << 58;
+
 /// Pill slice index stored in a [`PILL_BOX`] inline box id.
 pub(crate) const fn pill_index(id: u64) -> usize {
-    ((id & !(PILL_BOX | PILL_BARE)) >> 1) as usize
+    ((id & !(PILL_BOX | PILL_BARE | PILL_GLUED)) >> 1) as usize
 }
 
 /// Tags the inline boxes around padded [`SpanBox`] ranges: the rest of the id is the box's index

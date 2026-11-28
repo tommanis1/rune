@@ -119,8 +119,7 @@ fn pill_chips_into(
         let line_end = m.inline_min_coord + m.offset + m.advance - m.hanging_advance;
         for (i, lead) in starts {
             let Some(pill) = pills.get(i).filter(|p| p.bare.is_none()) else { continue };
-            let id = PILL_BOX | (i as u64) << 1;
-            let trail = boxes.iter().find(|b| b.id == id | 1);
+            let trail = boxes.iter().find(|b| b.id & 1 == 1 && pill_index(b.id) == i);
             let (mut asc, mut desc, mut gr_x0, mut gr_x1) = (0.0f32, 0.0f32, f32::INFINITY, f32::NEG_INFINITY);
             for item in line.items() {
                 if let PositionedLayoutItem::GlyphRun(gr) = item {

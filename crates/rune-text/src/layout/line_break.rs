@@ -86,7 +86,8 @@ pub(crate) fn break_new(layout: &mut Layout<Ink>, text: &str, blocks: &[crate::B
 }
 
 /// Breaks `layout` into lines, each paragraph indented by its block. A pill's chip that would
-/// end a line apart from its label, or run past the line's end, moves to the next line. `caps`
+/// end a line apart from its label, or run past the line's end, moves to the next line, and so
+/// does a pill that would end a line when closing punctuation follows it (`PILL_GLUED`). `caps`
 /// start as the room given lines (pretty wrapping's); a pill's adjustments come after them.
 #[allow(clippy::too_many_arguments)]
 fn break_lines_with_blocks(
@@ -396,7 +397,10 @@ fn collect_misplaced_pills(
         let mut adjusted = false;
         for (k, lead) in boxes.iter().enumerate().filter(|(_, b)| b.id & 1 == 0) {
             let trail = boxes.iter().find(|b| b.id == lead.id | 1);
-            if trail.is_some_and(|t| at(t.x) + t.width <= room + 0.5) {
+            // The line ends at this pill's end and closing punctuation comes next, alone on the next.
+            let parted = lead.id & PILL_GLUED != 0
+                && layout.inline_boxes().find(|ib| ib.id == lead.id | 1).is_some_and(|ib| ib.index == line.text_range().end);
+            if trail.is_some_and(|t| at(t.x) + t.width <= room + 0.5) && !parted {
                 continue;
             }
             let Some(lead_ib) = layout.inline_boxes().find(|ib| ib.id == lead.id) else { continue };
@@ -528,3 +532,8 @@ fn collect_misplaced_pills(
 #[cfg(test)]
 #[path = "text_indent_tests.rs"]
 mod tests;
+
+/// Whether `c` may not begin a line: closing punctuation, which stays with what it follows.
+pub(super) fn no_break_before(c: char) -> bool {
+    matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\u{2019}' | '\u{201D}' | '\'' | '"' | '\u{2026}')
+}

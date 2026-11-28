@@ -159,6 +159,27 @@ fn a_pill_wider_than_its_line_wraps_inside_it() {
     }
 }
 
+/// Closing punctuation right after a pill stays on the pill's line: at no width does a line
+/// start with the full stop after a chip, as it did on yaaihh's Threads page.
+#[test]
+fn closing_punctuation_after_a_pill_stays_on_its_line() {
+    let mut text = TextSystem::default();
+    let style = TextStyle::new(14.0, 400.0);
+    let content = "the tasks go out with spread. then the rest of them";
+    let start = content.find("spread").unwrap() as u32;
+    let end = start + "spread".len() as u32;
+    let pills = [PillChip { start, end, icon: None, image: None, bg: None, fg: None, ring: None, radius: None, pad_x: None, margin_x: None, bare: None }];
+    let scale = 2.0;
+    // From 120 every line holds "spread." whole, so a line ends at the pill only by a break after
+    // its chip; a chip that starts its line and fills it is left as it is.
+    for width in 120..=400 {
+        let layout = text.layout_blocks(content, &[], &[], &pills, style, scale, Some(width as f32 * scale), Alignment::Start);
+        for line in layout.lines() {
+            assert_ne!(line.text_range().start, end as usize, "the full stop starts a line at width {width}");
+        }
+    }
+}
+
 #[test]
 fn live_layouts_do_not_accumulate_between_commits() {
     let mut text = TextSystem::default();
