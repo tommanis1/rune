@@ -49,12 +49,11 @@ fn a_ghost_draws_after_the_caret_and_moves_nothing_of_the_text() {
     rt.frame(0.0);
     let after = glyphs(&rt);
     assert_eq!(after.len(), 6, "the two letters of the ghost");
-    let caret_x = caret.expect("the field's caret")[0];
-    let ghost: Vec<&Instance> = after.iter().filter(|g| !before.iter().any(|b| b.rect == g.rect)).collect();
+    let ghost: Vec<[f32; 4]> = after.iter().filter(|g| !before.iter().any(|b| b.rect == g.rect)).map(|g| g.rect).collect();
     assert_eq!(ghost.len(), 2, "the text's own glyphs stay where they were");
-    assert!(ghost.iter().all(|g| g.rect[0] >= caret_x - 1.0), "right of the caret");
-    let line = |g: &Instance| g.rect[1] + g.rect[3];
-    assert!(ghost.iter().all(|g| (line(g) - before.iter().map(line).fold(f32::MIN, f32::max)).abs() <= 2.0), "on the caret's line");
+    // right of the caret, on its line: where its letters stand once typed
+    let typed: Vec<[f32; 4]> = glyphs(&form("thread", "")).iter().skip(before.len()).map(|g| g.rect).collect();
+    assert_eq!(ghost, typed, "where the letters typed stand");
     assert_eq!(rt.state.field.text, "thre", "never the text");
     assert_eq!(content(&rt), "thre", "never laid out with the text");
     assert_eq!(rt.presented("field").unwrap().0, size);
