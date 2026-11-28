@@ -236,18 +236,17 @@ impl RuntimeCore {
         cb_dirty
     }
 
-    /// What the top modal focuses: its `El::autofocus` control, else under `Cx::web_focus` its
-    /// first text field and otherwise its first Tab stop, else the modal itself, as a web dialog
-    /// focuses its content (Kobalte's `onOpenAutoFocus` in OpenCode's `Dialog`).
+    /// What the top modal focuses: its `El::autofocus` control, else its first text field, else
+    /// its first Tab stop (under `Cx::web_focus` none: the modal itself), as a web dialog focuses
+    /// its content (Kobalte's `onOpenAutoFocus` in OpenCode's `Dialog`). A dialog's Close button
+    /// comes first in the Tab order, so a field after it is where typing goes once it opens, as
+    /// [`El::autofocus`](crate::El::autofocus) says.
     fn modal_initial_focus(&self) -> Option<String> {
         let i = self.active_modal()?;
         let inside = |j: usize| j != i && self.modal_member(j);
         let autofocus = (0..self.tree.nodes.len()).find(|&j| inside(j) && self.tree.nodes[j].focus.autofocus && self.can_focus(j));
-        let first = if self.commit.defaults.web_focus {
-            (0..self.tree.nodes.len()).find(|&j| inside(j) && self.tree.nodes[j].input.is_some() && self.can_focus(j))
-        } else {
-            self.tab_order().first().copied()
-        };
+        let field = (0..self.tree.nodes.len()).find(|&j| inside(j) && self.tree.nodes[j].input.is_some() && self.can_focus(j));
+        let first = if self.commit.defaults.web_focus { field } else { field.or_else(|| self.tab_order().first().copied()) };
         Some(autofocus.or(first).map_or_else(|| self.tree.nodes[i].path.clone(), |j| self.tree.nodes[j].path.clone()))
     }
 }
