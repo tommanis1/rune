@@ -27,6 +27,7 @@ mod effect_slot;
 mod enter_delay;
 mod env_compat;
 mod expressive_motion;
+mod field_ghost;
 mod fly_text_extent;
 mod fly_text_scoped;
 mod font_families;

@@ -178,6 +178,9 @@ pub struct InputSpec {
     pub(crate) read_only: bool,
     /// [`El::selection_style`]: the selection's highlight and ink, by window focus, over `selection`.
     pub(crate) selection_style: Option<SelectionStyle>,
+    /// [`El::ghost`]: faint text drawn after the caret, never part of the text, and its colour.
+    pub(crate) ghost: String,
+    pub(crate) ghost_color: Color,
     /// [`El::input_mode`]: virtual keyboard / input mode hint (HTML `inputmode`).
     pub(crate) input_mode: InputMode,
     /// [`El::autofill`]: browser/OS autofill hint (HTML `autocomplete`).
@@ -255,6 +258,8 @@ pub fn text_input(edit: &TextEdit, style: TextStyle) -> El {
         reveal_caret_on_focus: false,
         read_only: false,
         selection_style: None,
+        ghost: String::new(),
+        ghost_color: Color::TRANSPARENT,
         input_mode: InputMode::Text,
         autofill: None,
     }));

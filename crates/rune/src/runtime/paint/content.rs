@@ -508,6 +508,40 @@ impl RuntimeCore {
                             .map(|g| zoom_glyph(g, pl_origin, pl_r_origin, zoom)));
                     }
                 }
+                // The app's ghost after the caret (`El::ghost`): on the caret's line, its baseline on the line's,
+                // laid out alone and unwrapped, so the text, its lines and the caret stay where they are.
+                let at = caret_index(e, &spec.content);
+                let piece = flow.piece_at(at);
+                if e.focused && !departing && !inp.ghost.is_empty() && e.anchor == e.focus && e.preedit().is_none() && !e.is_secure()
+                    && piece.flow == crate::el::Flow::Ltr
+                {
+                    // The caret's paragraph holds its line: the caret's place, and that line's baseline.
+                    let bb = flow.caret(at, parley::Affinity::Downstream, 0.0);
+                    let cur = parley::editing::Cursor::from_byte_index(piece.layout, piece.shaped(at), parley::Affinity::Downstream);
+                    let baseline = piece.y + match cur.visual_clusters(piece.layout) {
+                        [Some(c), _] | [None, Some(c)] => c.line().metrics().baseline,
+                        [None, None] => piece.layout.get(0).map_or(0.0, |l| l.metrics().baseline),
+                    };
+                    let options = crate::text::RichLayoutOptions::new().flow(match spec.dir {
+                        crate::el::TextDir::Fixed(f) => Some(f),
+                        _ => None,
+                    });
+                    let gl = self.text.layout_rich_with(&inp.ghost, &[], spec.style, s, None, options);
+                    let own = gl.get(0).map_or(0.0, |l| l.metrics().baseline);
+                    let g_origin = [rest_origin[0] + bb.x0 as f32 * tk, rest_origin[1] + (baseline - own) * tk];
+                    let g_r_origin = if scale_motion == ScaleMotion::Still { g_origin } else { [0.0, 0.0] };
+                    let g_clip = [clip[0], clip[1], clip[2].min(x1), clip[3]];
+                    self.glyph_scratch.clear();
+                    self.text.set_glyph_inks(inp.ghost_color, &[]);
+                    self.text.set_glide(glide);
+                    self.text.glyphs_for_layout_scaled(&gl, g_r_origin, raster, false, &mut self.glyph_scratch);
+                    self.text.set_glide([0.0; 2]);
+                    let gc = premul(inp.ghost_color, o, srgb);
+                    for q in &self.glyph_scratch {
+                        self.instances.extend(glyph_or_image(q, &self.text, &mut self.images, gc, g_clip, fade)
+                            .map(|g| zoom_glyph(g, g_origin, g_r_origin, tk / raster)));
+                    }
+                }
                 if e.focused && !departing {
                     let (a, b) = e.range();
                     if a != b && e.preedit().is_none() {
