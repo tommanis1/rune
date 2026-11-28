@@ -96,6 +96,7 @@ mod selection_hidden;
 mod selection_menu;
 mod selection_rects_memo;
 mod selection_run;
+mod selection_source;
 mod selection_toolbar;
 mod shape_arrowhead;
 mod shape_compound;

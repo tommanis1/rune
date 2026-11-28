@@ -1061,6 +1061,16 @@ impl El {
         }
         self
     }
+    /// Where this text's bytes came from in a document it was rendered from (a Markdown
+    /// source, say): `(source range, content range)` pairs, sorted by content. A pair of equal
+    /// lengths maps byte for byte; another (an entity, an escaped character) maps as a whole. A
+    /// selection reports the source bytes of what it selected here as
+    /// [`SelectedText::source`](crate::SelectedText::source), so a comment can keep its exact
+    /// place in the document and highlight it again.
+    pub fn source_map(mut self, map: impl Into<std::rc::Rc<[(std::ops::Range<usize>, std::ops::Range<usize>)]>>) -> Self {
+        if let Some(t) = &mut self.text { t.cold.source_map = Some(map.into()); }
+        self
+    }
     /// How many newlines copying puts between this [`El::selectable`] text and the text copied
     /// before it, and the text after it, when a [`El::selection_group`] selection takes more than
     /// one: the larger of the two texts' asks, one by default. Two leaves a blank line, as a web

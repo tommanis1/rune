@@ -139,6 +139,8 @@ pub(crate) struct TextCold {
     pub(crate) copy_breaks: [u8; 2],
     /// See [`El::copy_prefix`](crate::El::copy_prefix).
     pub(crate) copy_prefix: Option<std::rc::Rc<str>>,
+    /// See [`El::source_map`](crate::El::source_map): `(source range, content range)` pairs.
+    pub(crate) source_map: Option<std::rc::Rc<[(std::ops::Range<usize>, std::ops::Range<usize>)]>>,
     /// Inset border rings `(start, end, color, width)` on rounded span backgrounds.
     pub(crate) rings: Vec<(u32, u32, Color, f32)>,
     /// See [`El::span_radius`](crate::El::span_radius), in points.
@@ -195,6 +197,7 @@ impl Empty for TextCold {
         uncopied: Vec::new(),
         copy_breaks: [1, 1],
         copy_prefix: None,
+        source_map: None,
         rings: Vec::new(),
         span_radius: crate::text::SPAN_RADIUS,
         text_indent: 0.0,

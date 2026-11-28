@@ -506,7 +506,9 @@ impl RuntimeCore {
         let whole = !range.is_empty() && len > 0 && range.start <= full_a && range.end >= full_b;
         let text = n.text.as_ref().and_then(|t| t.copy_slice(range.start as u32, range.end as u32)).unwrap_or_default();
         let content = self.content_of(i).get(range.clone()).unwrap_or_default().to_owned();
-        SelectedText { path, key: n.key.clone(), range, len, whole, text, content }
+        let source = n.text.as_ref().and_then(|t| t.cold.source_map.as_deref())
+            .map_or_else(Vec::new, |m| text_selection::to_source(m, range.clone()));
+        SelectedText { path, key: n.key.clone(), range, len, whole, text, content, source }
     }
 
     /// What copying the selection puts on the clipboard: the nearest [`El::selection_copy`]
