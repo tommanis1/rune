@@ -531,13 +531,13 @@ impl RuntimeCore {
                     let g_origin = [rest_origin[0] + bb.x0 as f32 * tk, rest_origin[1] + (baseline - own) * tk];
                     let g_r_origin = if scale_motion == ScaleMotion::Still { g_origin } else { [0.0, 0.0] };
                     let g_clip = [clip[0], clip[1], clip[2].min(x1), clip[3]];
-                    self.glyph_scratch.clear();
+                    self.paint.glyph_scratch.clear();
                     self.text.set_glyph_inks(inp.ghost_color, &[]);
                     self.text.set_glide(glide);
-                    self.text.glyphs_for_layout_scaled(&gl, g_r_origin, raster, false, &mut self.glyph_scratch);
+                    self.text.glyphs_for_layout_scaled(&gl, g_r_origin, raster, false, &mut self.paint.glyph_scratch);
                     self.text.set_glide([0.0; 2]);
                     let gc = premul(inp.ghost_color, o, srgb);
-                    for q in &self.glyph_scratch {
+                    for q in &self.paint.glyph_scratch {
                         self.instances.extend(glyph_or_image(q, &self.text, &mut self.images, gc, g_clip, fade)
                             .map(|g| zoom_glyph(g, g_origin, g_r_origin, tk / raster)));
                     }
