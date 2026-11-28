@@ -41,6 +41,7 @@ mod popup_list_motion;
 mod progress_metrics;
 mod radio_look;
 mod reorder;
+mod reorder_out;
 mod rolling_text;
 mod rolling_text_retry;
 mod scroll_bar_fade;
