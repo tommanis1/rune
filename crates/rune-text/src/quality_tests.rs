@@ -180,6 +180,26 @@ fn a_view_shown_again_after_a_while_does_not_reshape() {
     assert_eq!(text.shaped, shaped);
 }
 
+/// A budget 1,200 short labels outgrow (upstream's 3 MiB), for the eviction tests: the real one,
+/// `STALE_BYTES`, takes about 190,000.
+const SMALL_BUDGET: usize = 3 << 20;
+
+/// A page of labels switched away from for a while keeps its layouts, so a switch back reshapes
+/// nothing: 4,000 labels (about 10 MiB) fit `STALE_BYTES`, where upstream's 3 MiB dropped most.
+#[test]
+fn a_page_of_labels_shown_again_after_a_while_reshapes_nothing() {
+    let mut text = TextSystem::default();
+    let style = TextStyle::new(13.0, 400.0);
+    let labels: Vec<String> = (0..4000).map(|i| format!("label {i:04}")).collect();
+    let show = |text: &mut TextSystem| for label in &labels { text.layout_rich(label, &[], style, 2.0, None); };
+    show(&mut text);
+    for _ in 0..8 { text.end_commit(); }
+    let shaped = text.shaped;
+    show(&mut text);
+    assert_eq!(text.shaped, shaped, "shown again, nothing reshapes");
+}
+
+/// `end_commit`'s eviction (`evict_to`) run at `SMALL_BUDGET`, as the next commit's would be.
 #[test]
 fn stale_layouts_stay_within_their_budget_newest_kept() {
     let mut text = TextSystem::default();
@@ -191,15 +211,16 @@ fn stale_layouts_stay_within_their_budget_newest_kept() {
     }
     // Two more, so even the last label is stale.
     for _ in 0..2 { text.end_commit(); }
+    evict_to(&mut text.layouts, text.generation, SMALL_BUDGET);
     let cost: usize = text.layouts.values().map(|e| e.cost as usize).sum();
-    assert!(cost <= STALE_BYTES, "{cost}");
-    assert!(cost > STALE_BYTES * 9 / 10, "{cost}");
+    assert!(cost <= SMALL_BUDGET, "{cost}");
+    assert!(cost > SMALL_BUDGET * 9 / 10, "{cost}");
     let key = |label: &str| text_hash(label, &[], style, 2.0, None);
     assert!(text.layouts.contains_key(&key(&labels[1199])));
     assert!(!text.layouts.contains_key(&key(&labels[0])));
 }
 
-/// A view's labels all share the commit it was last shown in.
+/// A view's labels all share the commit it was last shown in (eviction at `SMALL_BUDGET`).
 #[test]
 fn a_view_over_the_budget_keeps_a_budget_of_its_layouts() {
     let mut text = TextSystem::default();
@@ -212,9 +233,10 @@ fn a_view_over_the_budget_keeps_a_budget_of_its_layouts() {
         assert_eq!(text.layouts.len(), 1200, "the current and previous commits are never evicted");
     }
     text.end_commit();
+    evict_to(&mut text.layouts, text.generation, SMALL_BUDGET);
     let cost: usize = text.layouts.values().map(|e| e.cost as usize).sum();
-    assert!(cost <= STALE_BYTES, "{cost}");
-    assert!(cost > STALE_BYTES * 9 / 10, "{cost}");
+    assert!(cost <= SMALL_BUDGET, "{cost}");
+    assert!(cost > SMALL_BUDGET * 9 / 10, "{cost}");
     let kept = text.layouts.len();
     let shaped = text.shaped;
     show(&mut text);

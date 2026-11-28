@@ -271,7 +271,7 @@ use icon::color::ColorIcons;
 use icon::rasterize_icon;
 use layout::cache::{Cache, Entry};
 #[cfg(test)]
-use layout::cache::STALE_BYTES;
+use layout::cache::evict_to;
 use layout::decorations::Decoration;
 use layout::id::LayoutIds;
 use layout::rich::mono_tab_stops;
