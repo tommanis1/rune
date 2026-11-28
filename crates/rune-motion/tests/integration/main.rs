@@ -1,4 +1,5 @@
 mod choreo;
+mod cycle_step;
 mod enter_delay;
 mod phase_walk;
 mod quality;

@@ -370,8 +370,10 @@ impl crate::runtime::tracks::MotionState {
             let node_k = scene.store().node_time_scale(node_id) as f64;
             if let Some(dt) = track.frame_interval().filter(|_| track.active(lnow)) {
                 *ambient = Some(ambient.map_or(dt as f32, |a| a.min(dt as f32)));
-                let wake = clock + dt;
-                self.arm_loop_wake(wake, now + dt * time_scale as f64);
+                // The cycle's next step, not `dt` from this frame: a frame drawn between two steps
+                // must not push the next one later (`Cycle::sample` steps on the same clock).
+                let wake = ((clock / dt + 1e-6).floor() + 1.0) * dt;
+                self.arm_loop_wake(wake, now + (wake - clock) * time_scale as f64);
             } else if time_scale > 0.0 && node_k > 0.0 {
                 self.mark_loops_active(track.active(lnow));
             }

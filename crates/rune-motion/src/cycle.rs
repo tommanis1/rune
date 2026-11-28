@@ -21,7 +21,13 @@ impl Cycle {
         (self.fps != Self::DISPLAY_RATE).then(|| f64::from(1.0 / self.fps.max(1.0)))
     }
 
+    /// The opacity at `t`. A stepped cycle holds one value for each `1 / fps` step, so a frame drawn
+    /// between two of its own (for a pointer move, another element's update) draws the same picture as the last.
     pub fn sample(&self, t: f64) -> f32 {
+        let t = match self.frame_interval() {
+            Some(step) => (t / step + 1e-6).floor() * step,
+            None => t,
+        };
         let x = (t / f64::from(self.period) - f64::from(self.phase)).rem_euclid(1.0) as f32;
         let s = self.stops;
         let Some(k) = s.iter().position(|&(at, _)| at >= x) else { return s.last().map_or(1.0, |p| p.1) };
