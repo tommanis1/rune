@@ -1,0 +1,17 @@
+[package]
+name = "rune-pdf"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+description = "Native pure-Rust PDF rendering, text selection, search, links, and annotation overlays for Rune."
+
+[dependencies]
+rune = { workspace = true }
+rune-kit = { workspace = true }
+hayro = "0.9"
+
+[dev-dependencies]
+rune = { workspace = true, default-features = true }
+
+[lints]
+workspace = true
